@@ -305,10 +305,14 @@ def cmd_calibrate():
     th = {}
     for err, (feat, op) in FEATURE_FOR.items():
         sub = cal[cal.view.isin(VIEW_FOR[err])].dropna(subset=[err])
-        if set(sub[err].unique()) != {0, 1}:
+        classes = set(sub[err].unique())
+        if classes != {0, 1}:
+            missing = sorted({0, 1} - classes)
             sys.exit(
                 f"Calibration set needs both correct and error examples for {err}; "
-                f"currently has {sorted(sub[err].dropna().unique())}."
+                f"found {sorted(classes)}, missing {missing}. Add independently "
+                "labeled examples to the calibration split; do not move held-out "
+                "test examples into calibration."
             )
         best = (-1, -1, DEFAULT_TH[err])
         for t in np.unique(sub[feat]):

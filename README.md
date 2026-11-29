@@ -95,7 +95,7 @@ Before recording or publishing identifiable video:
 
 - `landmarks/`: pose CSVs for each clip
 - `reps_to_label.csv`: detected repetitions and extracted features
-- `annotations/annotator_1.csv` and `annotations/annotator_2.csv`: independent blank templates
+- `annotations/annotator_1.csv` and `annotations/annotator_2.csv`: independent reviewer labels; the current labels match
 - `annotations/adjudication.csv`: created only when annotators disagree
 - `labels.csv`: consensus labels, created only after completed annotation and adjudication
 - `labels_provisional.csv` and `thresholds_provisional.json`: legacy geometry-derived artifacts; do not use for final evaluation
@@ -111,7 +111,9 @@ Before recording or publishing identifiable video:
 
 With the current calibration split, held-out repetition counting is exact on 13 of 14 test clips, with a mean absolute error of 0.07 repetitions per clip. `anthony_06` was intentionally recorded as a form-error example and its true repetition count remains 8. The detector counts 7, so this is still a one-repetition undercount, not an intentional exception to the counting metric. Test counts are not used during threshold selection.
 
-The checked-in annotator templates are blank, and no consensus labels or calibrated form-error thresholds are available. Earlier 1.00 depth and lean F1 values came from geometry-derived provisional labels that reused the detector's features and must not be reported as independently validated performance. There is no confirmed valgus-positive ground truth yet. Do not claim the proposal's target of F1 > 0.80 is met until human consensus labels exist, disagreements are resolved, and evaluation is rerun against those labels.
+Two annotators independently reviewed all 148 detected repetitions, and their labels matched. The sole positive form-error label is insufficient depth on `anthony_06` rep 2; all other assessable labels are negative. Cohen's kappa is 1.00 for depth and undefined for lean and valgus because those labels contain only one class.
+
+The calibration split has no positive examples for depth, lean, or valgus, so form-error thresholds cannot be calibrated and `evaluate` cannot produce valid held-out F1 scores. Add independently labeled positive examples to the calibration split and ensure the test split includes both positive and negative examples for each error being evaluated. Do not move the held-out `anthony_06` example into calibration. Earlier 1.00 depth and lean F1 values came from geometry-derived provisional labels that reused the detector's features and must not be reported as independently validated performance.
 
 `benchmark.py` reports local recorded-video throughput, not webcam-to-feedback latency. Run the webcam demo on the target laptop to capture actual live FPS and latency. Participant consent must be obtained and documented before submission or sharing of identifiable recordings; the signed records must stay outside Git.
 
