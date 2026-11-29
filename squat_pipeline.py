@@ -354,6 +354,15 @@ def cmd_evaluate():
     cnt["abs_err"] = (cnt.detected - cnt.true_reps).abs()
     print(f"\nTest rep counting: mean abs error {cnt.abs_err.mean():.2f} reps/clip, "
           f"exact on {(cnt.abs_err == 0).mean():.0%} of clips")
+    if "intentional_form_error" in clips:
+        intentional = clips[
+            (clips.split == "test") & (clips.intentional_form_error == 1)
+        ]
+        if not intentional.empty:
+            print(
+                "Intentional form-error test clips (rep counts still evaluated normally): "
+                + ", ".join(intentional.index.astype(str))
+            )
     # robustness: vary one factor, compare F1 to baseline value of that factor
     print("\n== Robustness (F1 by condition) ==")
     for factor in ["camera_angle", "lighting", "speed", "person"]:
