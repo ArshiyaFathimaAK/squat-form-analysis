@@ -341,16 +341,6 @@ def scores(d, th):
 
 def cmd_evaluate():
     d = load_labeled()
-    if not os.path.exists("thresholds.json"):
-        sys.exit("Missing thresholds.json. Run calibration after consensus labels are complete.")
-    th = json.load(open("thresholds.json"))
-    test = d[d.split == "test"]
-    print("\n== Overall test set ==")
-    print(scores(test, th).round(3).to_string(index=False))
-    for err in ERRORS:
-        values = set(test[test.view.isin(VIEW_FOR[err])][err].dropna().unique())
-        if values != {0, 1}:
-            print(f"Warning: test labels for {err} do not include both classes; its F1 is not conclusive.")
     # rep counting accuracy
     det = d.groupby("clip").rep.max().rename("detected")
     clips = pd.read_csv("clips.csv").set_index("clip")
@@ -367,6 +357,22 @@ def cmd_evaluate():
                 "Intentional form-error test clips (rep counts still evaluated normally): "
                 + ", ".join(intentional.index.astype(str))
             )
+    if not os.path.exists("thresholds.json"):
+        print(
+            "\nForm-error F1 and robustness metrics skipped: thresholds.json is missing. "
+            "Calibration needs both positive and negative examples for each error "
+            "in the calibration split; held-out test examples cannot be used to "
+            "fit thresholds."
+        )
+        return
+    th = json.load(open("thresholds.json"))
+    test = d[d.split == "test"]
+    print("\n== Overall test set ==")
+    print(scores(test, th).round(3).to_string(index=False))
+    for err in ERRORS:
+        values = set(test[test.view.isin(VIEW_FOR[err])][err].dropna().unique())
+        if values != {0, 1}:
+            print(f"Warning: test labels for {err} do not include both classes; its F1 is not conclusive.")
     # robustness: vary one factor, compare F1 to baseline value of that factor
     print("\n== Robustness (F1 by condition) ==")
     for factor in ["camera_angle", "lighting", "speed", "person"]:
