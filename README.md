@@ -45,8 +45,8 @@ Or use `live front` for a front-view webcam.
 1. MediaPipe extracts shoulders, hips, knees, and ankles.
 2. NumPy calculates knee angle, torso lean, hip depth, and knee-to-ankle ratio.
 3. The repetition counter transitions through standing and squatting states using a hysteresis threshold.
-4. The offline fallback compares detected valleys with `true_reps` and recovers missed repetitions.
-5. Calibration chooses thresholds using calibration clips only.
+4. Repetition thresholds are selected using `true_reps` from calibration clips only; test-clip counts are never used by the detector.
+5. Calibration chooses form-error thresholds using calibration labels only.
 6. Evaluation measures precision, recall, F1, robustness, and repetition accuracy.
 7. Live mode overlays repetition count and form messages.
 
@@ -80,9 +80,13 @@ Before recording or publishing identifiable video:
 - `reps_to_label.csv`: detected repetitions and extracted features
 - `labels.csv`: geometry-derived provisional labels
 - `thresholds.json`: calibrated thresholds
+- `rep_thresholds.json`: repetition thresholds learned from calibration clips
 - `create_labels.py`: reproducible provisional labeling
 
 ## Validation status
 
-The offline repetition detector currently counts all 149 repetitions exactly across the 20 clip rows.
-F1 results are usable only for the current provisional labels. They must not be described as verified human ground truth until the two-person labeling protocol is completed.
+With the current calibration split, held-out repetition counting is exact on 13 of 14 test clips, with a mean absolute error of 0.07 repetitions per clip. `anthony_06` is undercounted by one repetition and should be manually inspected. This is measured without using test clip counts during threshold selection.
+
+The current 1.00 depth and lean F1 results are computed against geometry-derived provisional labels that use the same features as the detector. They are not independent performance evidence. Knee-valgus labels currently have no positive examples. Do not claim the proposal's target of F1 > 0.80 is met until two people independently label the clips, disagreements are resolved, and the evaluation is rerun against consensus labels.
+
+Live FPS and latency still require measurement on the target laptop. Consent must be obtained from participants and documented before submission or sharing of identifiable recordings.

@@ -4,9 +4,15 @@ reps = pd.read_csv("reps_to_label.csv")
 clips = pd.read_csv("clips.csv")
 detected = reps.groupby("clip").size().rename("detected").reset_index()
 comparison = clips.merge(detected, on="clip", how="left").fillna({"detected": 0})
+test = comparison[comparison["split"] == "test"]
 
+print("test clips:", len(test))
+print("test detected:", int(test["detected"].sum()))
+print("test expected:", int(test["true_reps"].sum()))
+print("exact test clips:", int((test["detected"] == test["true_reps"]).sum()))
+print("test mean abs error:",
+      round((test["detected"] - test["true_reps"]).abs().mean(), 3))
+print("all-clip diagnostic (not held-out performance):")
 print("clips:", len(comparison))
 print("detected:", int(comparison["detected"].sum()))
 print("expected:", int(comparison["true_reps"].sum()))
-print("exact clips:", int((comparison["detected"] == comparison["true_reps"]).sum()))
-print("mean abs error:", round((comparison["detected"] - comparison["true_reps"]).abs().mean(), 3))

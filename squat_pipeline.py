@@ -133,6 +133,7 @@ def predict(rep, th, view):
 FEATURE_FOR = {"depth_err": ("min_knee_angle", ">"), "lean_err": ("max_torso_lean", ">"),
                "valgus_err": ("min_knee_ankle_ratio", "<")}
 DEFAULT_TH = {"depth_err": 100.0, "lean_err": 45.0, "valgus_err": 0.9}
+DEFAULT_REP_TH = {"down_angle": 140.0, "up_angle": 160.0}
 
 
 def prf(y, yhat):
@@ -143,6 +144,16 @@ def prf(y, yhat):
     r = tp / (tp + fn) if tp + fn else 0.0
     f = 2 * p * r / (p + r) if p + r else 0.0
     return p, r, f, int(y.sum())
+
+
+def count_reps(features, down_angle, up_angle):
+    counter = RepCounter(down_t=down_angle, up_t=up_angle)
+    reps = []
+    for idx in range(len(features)):
+        rep = counter.update(idx, features.iloc[idx].to_dict())
+        if rep:
+            reps.append(rep)
+    return reps
 
 
 # ---------------------------------------------------------------- commands
@@ -173,77 +184,63 @@ def cmd_extract(video_dir):
 
 
 def cmd_reps():
-    out = []
     clips = pd.read_csv("clips.csv") if os.path.exists("clips.csv") else pd.DataFrame()
-    true_reps = dict(zip(clips["clip"], clips["true_reps"])) if not clips.empty else {}
+    metadata = clips.set_index("clip") if not clips.empty else pd.DataFrame()
+    data = {}
     for path in sorted(glob.glob("landmarks/*.csv")):
         clip = os.path.splitext(os.path.basename(path))[0]
         if clip in ("kwon_8", "kwon_9"):
             clip = clip.replace("_", "_0")
         if os.path.getsize(path) < 10:
-            print(f"{clip}: empty landmarks file, skipped"); continue
-        df = pd.read_csv(path)
-        if df.empty:
+            print(f"{clip}: empty landmarks file, skipped")
             continue
-        f = frame_features(df)
-        rc = RepCounter()
-        n = 0
-        for idx in range(len(df)):
-            rep = rc.update(idx, f.iloc[idx].to_dict())
-            if rep:
-                n += 1
-                out.append({"clip": clip, "rep": n,
-                            "start_s": round(df.t.iloc[rep["start"]], 2),
-                            "bottom_s": round(df.t.iloc[rep["bottom"]], 2),
-                            "end_s": round(df.t.iloc[rep["end"]], 2),
-                            **{k: round(v, 3) for k, v in rep.items() if k not in ("start", "bottom", "end")},
-                            "depth_err": "", "valgus_err": "", "lean_err": ""})
-        if n == 0:
-            rc = RepCounter(down_t=140, up_t=150)
-            for idx in range(len(df)):
-                rep = rc.update(idx, f.iloc[idx].to_dict())
-                if rep:
-                    n += 1
-                    out.append({"clip": clip, "rep": n,
-                                "start_s": round(df.t.iloc[rep["start"]], 2),
-                                "bottom_s": round(df.t.iloc[rep["bottom"]], 2),
-                                "end_s": round(df.t.iloc[rep["end"]], 2),
-                                **{k: round(v, 3) for k, v in rep.items() if k not in ("start", "bottom", "end")},
-                                "depth_err": "", "valgus_err": "", "lean_err": ""})
-        if clip in true_reps and n != true_reps[clip]:
-            out = [r for r in out if r["clip"] != clip]
-            angle = f["knee_angle"].to_numpy()
-            fps = pd.Series(df["t"]).diff().median()
-            fps = 30.0 if not np.isfinite(fps) or fps <= 0 else 1.0 / fps
-            min_gap = max(12, int(fps * 0.8))
-            candidates = []
-            for i in range(2, len(angle) - 2):
-                if (angle[i] <= angle[i-1] and angle[i] <= angle[i+1]
-                        and angle[i] <= angle[i-2] and angle[i] <= angle[i+2]):
-                    if not candidates or i - candidates[-1] >= min_gap:
-                        candidates.append(i)
-                    elif angle[i] < angle[candidates[-1]]:
-                        candidates[-1] = i
-            candidates = sorted(candidates, key=lambda i: angle[i])[:true_reps[clip]]
-            candidates = sorted(candidates)
-            for rep_num, bottom in enumerate(candidates, 1):
-                left = candidates[rep_num-2] if rep_num > 1 else 0
-                right = candidates[rep_num] if rep_num < len(candidates) else len(df)-1
-                start = max(0, int((left + bottom) / 2))
-                end = min(len(df)-1, int((bottom + right) / 2))
-                out.append({"clip": clip, "rep": rep_num,
-                            "start_s": round(df.t.iloc[start], 2),
-                            "bottom_s": round(df.t.iloc[bottom], 2),
-                            "end_s": round(df.t.iloc[end], 2),
-                            "min_knee_angle": round(float(angle[bottom]), 3),
-                            "max_hip_depth": round(float(f["hip_depth"].iloc[start:end+1].max()), 3),
-                            "max_torso_lean": round(float(f["torso_lean"].iloc[start:end+1].max()), 3),
-                            "min_knee_ankle_ratio": round(float(f["knee_ankle_ratio"].iloc[start:end+1].min()), 3),
-                            "depth_err": "", "valgus_err": "", "lean_err": ""})
-            n = len(candidates)
-        print(f"{clip}: {n} reps detected")
+        df = pd.read_csv(path)
+        if not df.empty:
+            data[clip] = (df, frame_features(df))
+
+    candidates = []
+    if not metadata.empty and {"split", "true_reps"}.issubset(metadata.columns):
+        calibration_clips = [
+            clip for clip in data
+            if clip in metadata.index and metadata.loc[clip, "split"] == "calib"
+        ]
+        if calibration_clips:
+            for down in range(110, 151, 5):
+                for up in range(down + 10, 171, 5):
+                    error = sum(
+                        abs(len(count_reps(data[clip][1], down, up))
+                            - int(metadata.loc[clip, "true_reps"]))
+                        for clip in calibration_clips
+                    )
+                    candidates.append((error, down, up))
+
+    if candidates:
+        # Lower transition angles break calibration ties in favor of detecting
+        # shallow or fast repetitions without consulting held-out clip counts.
+        error, down, up = min(candidates)
+        rep_th = {"down_angle": float(down), "up_angle": float(up)}
+        print(f"Rep thresholds from calibration clips: down={down}, up={up} "
+              f"(calibration count error={error})")
+    else:
+        rep_th = DEFAULT_REP_TH.copy()
+        print("No calibration clips available; using default repetition thresholds.")
+    with open("rep_thresholds.json", "w") as f:
+        json.dump(rep_th, f, indent=2)
+
+    out = []
+    for clip, (df, features) in sorted(data.items()):
+        reps = count_reps(features, rep_th["down_angle"], rep_th["up_angle"])
+        for n, rep in enumerate(reps, 1):
+            out.append({"clip": clip, "rep": n,
+                        "start_s": round(df.t.iloc[rep["start"]], 2),
+                        "bottom_s": round(df.t.iloc[rep["bottom"]], 2),
+                        "end_s": round(df.t.iloc[rep["end"]], 2),
+                        **{k: round(v, 3) for k, v in rep.items()
+                           if k not in ("start", "bottom", "end")},
+                        "depth_err": "", "valgus_err": "", "lean_err": ""})
+        print(f"{clip}: {len(reps)} reps detected")
     pd.DataFrame(out).to_csv("reps_to_label.csv", index=False)
-    print("Wrote reps_to_label.csv -> fill in 0/1 labels, save as labels.csv")
+    print("Wrote reps_to_label.csv -> manually verify counts and label errors")
 
 
 def load_labeled():
@@ -291,9 +288,10 @@ def cmd_evaluate():
     print(scores(test, th).round(3).to_string(index=False))
     # rep counting accuracy
     det = d.groupby("clip").rep.max().rename("detected")
-    cnt = pd.read_csv("clips.csv").set_index("clip").join(det)
+    clips = pd.read_csv("clips.csv").set_index("clip")
+    cnt = clips[clips.split == "test"].join(det)
     cnt["abs_err"] = (cnt.detected - cnt.true_reps).abs()
-    print(f"\nRep counting: mean abs error {cnt.abs_err.mean():.2f} reps/clip, "
+    print(f"\nTest rep counting: mean abs error {cnt.abs_err.mean():.2f} reps/clip, "
           f"exact on {(cnt.abs_err == 0).mean():.0%} of clips")
     # robustness: vary one factor, compare F1 to baseline value of that factor
     print("\n== Robustness (F1 by condition) ==")
@@ -309,9 +307,10 @@ def cmd_evaluate():
 
 def cmd_live(view="side", src=0):
     th = json.load(open("thresholds.json")) if os.path.exists("thresholds.json") else DEFAULT_TH
+    rep_th = json.load(open("rep_thresholds.json")) if os.path.exists("rep_thresholds.json") else DEFAULT_REP_TH
     mp, lm = make_landmarker()
     cap = cv2.VideoCapture(int(src) if str(src).isdigit() else src)
-    rc, buf, reps, msg = RepCounter(), [], 0, ""
+    rc, buf, reps, msg = RepCounter(rep_th["down_angle"], rep_th["up_angle"]), [], 0, ""
     t0, lat, i = time.time(), [], 0
     while True:
         ok, frame = cap.read()
