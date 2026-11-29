@@ -44,7 +44,11 @@ python benchmark.py videos\anthony_02.MOV
 python squat_pipeline.py live side
 ```
 
-Or use `live front` for a front-view webcam.
+The webcam window has **Start Session**, **Stop Session**, and **Save Session**
+buttons. Only repetitions completed between Start and Stop are included.
+Save writes a local JSON summary under `sessions/`; pressing `q` also saves a
+stopped or active session before closing. The app stores metrics only, not webcam
+video. Use `live front` for a front-view webcam.
 `reconcile_labels.py` creates an adjudication template if annotators disagree;
 complete it after discussion, then rerun the script.
 
@@ -59,6 +63,7 @@ complete it after discussion, then rerun the script.
 7. Calibration chooses form-error thresholds using consensus labels from calibration clips only.
 8. Evaluation measures precision, recall, F1, robustness deltas against fixed baseline conditions, and held-out repetition accuracy.
 9. `benchmark.py` measures recorded-video pose throughput; webcam mode separately shows end-to-end live timing.
+10. Live sessions store the view, start/end timestamps, duration, repetition count, and per-rep timing and minimum knee angle locally.
 
 ## Labeling protocol
 
@@ -104,6 +109,7 @@ Before recording or publishing identifiable video:
 - `create_labels.py`: creates blank annotation templates without overwriting existing work
 - `reconcile_labels.py`: agreement, adjudication, and consensus workflow
 - `benchmark_results.json`: recorded-video benchmark output
+- `sessions/`: local metrics-only JSON session records (gitignored; no webcam video is saved)
 - `PARTICIPANT_CONSENT_TEMPLATE.md`: unsigned consent aid; signed records belong outside Git
 - `review_rep.py`: opens a clip around a selected repetition
 

@@ -23,6 +23,7 @@ try:
 except ModuleNotFoundError:
     sys.exit("Missing dependency 'pandas'. Install it with: python -m pip install pandas")
 import cv2
+from session_store import SessionRecorder
 
 MODEL = "pose_landmarker_full.task"
 # MediaPipe landmark indices
@@ -396,6 +397,8 @@ def cmd_evaluate():
 
 
 def cmd_live(view="side", src=0):
+    if view not in ("side", "front"):
+        sys.exit("View must be 'side' or 'front'.")
     th = json.load(open("thresholds.json")) if os.path.exists("thresholds.json") else DEFAULT_TH
     rep_th = json.load(open("rep_thresholds.json")) if os.path.exists("rep_thresholds.json") else DEFAULT_REP_TH
     mp, lm = make_landmarker()
@@ -403,9 +406,86 @@ def cmd_live(view="side", src=0):
     if not cap.isOpened():
         lm.close()
         sys.exit(f"Could not open video source {src!r}. Check camera permissions and device index.")
-    rc, buf, reps, msg = RepCounter(rep_th["down_angle"], rep_th["up_angle"]), [], 0, ""
+    window_name = "Squat Form Analysis"
+    recorder = SessionRecorder()
+    state = {
+        "counter": RepCounter(rep_th["down_angle"], rep_th["up_angle"]),
+        "buffer": [],
+        "rep_count": 0,
+        "feedback": "",
+        "message": "Click Start Session to begin.",
+        "buttons": {},
+    }
+
+    def handle_click(event, x, y, flags, _):
+        if event != cv2.EVENT_LBUTTONDOWN:
+            return
+        for action, (x1, y1, x2, y2) in state["buttons"].items():
+            if not (x1 <= x <= x2 and y1 <= y <= y2):
+                continue
+            if action == "start":
+                if recorder.is_active:
+                    state["message"] = "A session is already recording."
+                elif recorder.has_pending:
+                    state["message"] = "Save the stopped session before starting another."
+                else:
+                    recorder.start(view)
+                    state["counter"] = RepCounter(rep_th["down_angle"], rep_th["up_angle"])
+                    state["buffer"] = []
+                    state["rep_count"] = 0
+                    state["feedback"] = ""
+                    state["message"] = "Session recording. Click Stop Session when finished."
+            elif action == "stop":
+                if not recorder.is_active:
+                    state["message"] = "Start a session before stopping."
+                else:
+                    recorder.stop()
+                    state["message"] = "Session stopped. Click Save Session to store the summary."
+            elif action == "save":
+                if not recorder.has_pending:
+                    state["message"] = "Stop the active session before saving."
+                else:
+                    try:
+                        saved_path = recorder.save()
+                    except OSError as error:
+                        state["message"] = f"Save failed: {error}"
+                        print(f"Could not save session: {error}")
+                    else:
+                        state["message"] = f"Saved sessions/{saved_path.name}"
+                        print(f"Saved session: {saved_path.resolve()}")
+
+    def button_layout(width, height):
+        margin, gap, button_height = 12, 8, 40
+        button_width = max(72, min(150, (width - 2 * margin - 2 * gap) // 3))
+        y1 = max(8, height - button_height - 12)
+        return {
+            name: (
+                margin + index * (button_width + gap),
+                y1,
+                margin + index * (button_width + gap) + button_width,
+                y1 + button_height,
+            )
+            for index, name in enumerate(("start", "stop", "save"))
+        }
+
+    def draw_button(frame, rect, label, enabled):
+        x1, y1, x2, y2 = rect
+        color = (40, 145, 55) if enabled else (85, 85, 85)
+        cv2.rectangle(frame, (x1, y1), (x2, y2), color, -1)
+        font_scale = 0.45
+        text_size = cv2.getTextSize(label, cv2.FONT_HERSHEY_SIMPLEX, font_scale, 1)[0]
+        if text_size[0] > x2 - x1 - 8:
+            font_scale *= (x2 - x1 - 8) / text_size[0]
+            text_size = cv2.getTextSize(label, cv2.FONT_HERSHEY_SIMPLEX, font_scale, 1)[0]
+        text_x = x1 + (x2 - x1 - text_size[0]) // 2
+        text_y = y1 + (y2 - y1 + text_size[1]) // 2
+        cv2.putText(frame, label, (text_x, text_y), cv2.FONT_HERSHEY_SIMPLEX,
+                    font_scale, (255, 255, 255), 1)
+
     t0, lat, i = time.time(), [], 0
     try:
+        cv2.namedWindow(window_name, cv2.WINDOW_AUTOSIZE)
+        cv2.setMouseCallback(window_name, handle_click)
         while True:
             ok, frame = cap.read()
             if not ok:
@@ -413,25 +493,57 @@ def cmd_live(view="side", src=0):
             t = time.time()
             d = frame_landmarks(mp, lm, frame, int((t - t0) * 1000))
             if d:
-                buf = (buf + [d])[-5:]
-                feats = frame_features(pd.DataFrame(buf)).iloc[-1].to_dict()
-                rep = rc.update(i, feats)
-                if rep:
-                    reps += 1
-                    errs = [e for e, v in predict(rep, th, view).items() if v]
-                    msg = "GOOD REP" if not errs else " / ".join(
-                        {"depth_err": "GO DEEPER", "lean_err": "CHEST UP", "valgus_err": "KNEES OUT"}[e] for e in errs)
                 for i_ in KEEP:
                     cv2.circle(frame, (int(d[f"x{i_}"]), int(d[f"y{i_}"])), 5, (0, 255, 0), -1)
+                if recorder.is_active:
+                    state["buffer"] = (state["buffer"] + [d])[-5:]
+                    feats = frame_features(pd.DataFrame(state["buffer"])).iloc[-1].to_dict()
+                    rep = state["counter"].update(i, feats)
+                    if rep:
+                        state["rep_count"] += 1
+                        recorder.record_rep(rep["min_knee_angle"])
+                        errs = [e for e, value in predict(rep, th, view).items() if value]
+                        state["feedback"] = "GOOD REP" if not errs else " / ".join(
+                            {
+                                "depth_err": "GO DEEPER",
+                                "lean_err": "CHEST UP",
+                                "valgus_err": "KNEES OUT",
+                            }[error]
+                            for error in errs
+                        )
             lat.append((time.time() - t) * 1000); i += 1
             fps = i / (time.time() - t0)
-            cv2.putText(frame, f"Reps {reps}  {msg}", (20, 40), cv2.FONT_HERSHEY_SIMPLEX, 1,
-                        (0, 255, 0) if msg == "GOOD REP" else (0, 0, 255), 2)
-            cv2.putText(frame, f"FPS {fps:.1f}  latency {np.mean(lat[-30:]):.0f} ms", (20, 80),
-                        cv2.FONT_HERSHEY_SIMPLEX, 0.7, (255, 255, 255), 2)
-            cv2.imshow("squat", frame)
+            cv2.putText(frame, f"Session reps {state['rep_count']}", (20, 35),
+                        cv2.FONT_HERSHEY_SIMPLEX, 0.8, (255, 255, 255), 2)
+            cv2.putText(frame, f"FPS {fps:.1f}  latency {np.mean(lat[-30:]):.0f} ms", (20, 68),
+                        cv2.FONT_HERSHEY_SIMPLEX, 0.55, (255, 255, 255), 1)
+            cv2.putText(frame, state["feedback"], (20, 98),
+                        cv2.FONT_HERSHEY_SIMPLEX, 0.55,
+                        (0, 255, 0) if state["feedback"] == "GOOD REP" else (0, 0, 255), 1)
+            status = "RECORDING SESSION" if recorder.is_active else state["message"]
+            cv2.putText(frame, status, (20, 125), cv2.FONT_HERSHEY_SIMPLEX, 0.45,
+                        (0, 220, 255), 1)
+            if not os.path.exists("thresholds.json"):
+                cv2.putText(frame, "Form cues use default thresholds", (20, 150),
+                            cv2.FONT_HERSHEY_SIMPLEX, 0.4, (180, 180, 180), 1)
+
+            state["buttons"] = button_layout(frame.shape[1], frame.shape[0])
+            draw_button(frame, state["buttons"]["start"], "Start Session",
+                        not recorder.is_active and not recorder.has_pending)
+            draw_button(frame, state["buttons"]["stop"], "Stop Session", recorder.is_active)
+            draw_button(frame, state["buttons"]["save"], "Save Session", recorder.has_pending)
+            cv2.imshow(window_name, frame)
             if cv2.waitKey(1) & 0xFF == ord("q"):
                 break
+        if recorder.is_active:
+            recorder.stop()
+        if recorder.has_pending:
+            try:
+                saved_path = recorder.save()
+            except OSError as error:
+                print(f"Could not save session: {error}")
+            else:
+                print(f"Saved session: {saved_path.resolve()}")
     finally:
         cap.release()
         lm.close()
