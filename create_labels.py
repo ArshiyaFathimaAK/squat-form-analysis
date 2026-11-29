@@ -1,27 +1,39 @@
+import os
+import sys
+
 import pandas as pd
 
-reps = pd.read_csv("reps_to_label.csv")
-clips = pd.read_csv("clips.csv")
-labels = reps.merge(clips[["clip", "view"]], on="clip", how="left")
 
-labels["depth_err"] = (labels["min_knee_angle"] > 100.0).astype(int)
-labels["lean_err"] = (
-    (labels["view"] == "side") & (labels["max_torso_lean"] > 45.0)
-).astype(int)
-labels["valgus_err"] = (
-    (labels["view"] == "front") & (labels["min_knee_ankle_ratio"] < 0.9)
-).astype(int)
+ANNOTATORS = ("annotator_1.csv", "annotator_2.csv")
+KEYS = ["clip", "rep"]
+LABELS = ["depth_err", "lean_err", "valgus_err"]
 
-labels.loc[labels["view"] == "front", "lean_err"] = None
-labels.loc[labels["view"] == "side", "valgus_err"] = None
-labels = labels.drop(columns=["view"])
-labels.to_csv("labels.csv", index=False)
 
-print(f"Wrote labels.csv with {len(labels)} reps")
-print(labels[["depth_err", "lean_err", "valgus_err"]].notna().sum().to_string())
-print(
-    "positives:",
-    labels["depth_err"].sum(),
-    labels["lean_err"].sum(),
-    labels["valgus_err"].sum(),
-)
+def main():
+    if not os.path.exists("reps_to_label.csv") or not os.path.exists("clips.csv"):
+        sys.exit("Run the reps command and ensure clips.csv exists first.")
+
+    reps = pd.read_csv("reps_to_label.csv")
+    clips = pd.read_csv("clips.csv")
+    template = reps[["clip", "rep", "bottom_s"]].merge(
+        clips[["clip", "view"]], on="clip", validate="many_to_one"
+    )
+    template = template[["clip", "rep", "view", "bottom_s"]]
+    template["depth_err"] = ""
+    template["lean_err"] = ""
+    template["valgus_err"] = ""
+    template["notes"] = ""
+
+    os.makedirs("annotations", exist_ok=True)
+    for name in ANNOTATORS:
+        path = os.path.join("annotations", name)
+        if os.path.exists(path):
+            print(f"Preserving existing annotations: {path}")
+        else:
+            template.to_csv(path, index=False)
+    print(f"Prepared {len(template)} rows for two independent annotators in annotations/.")
+    print("Use 0, 1, or NA for visible errors; leave view-inapplicable errors blank.")
+
+
+if __name__ == "__main__":
+    main()

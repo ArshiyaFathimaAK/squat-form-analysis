@@ -45,9 +45,14 @@ def make_landmarker():
     return mp, vision.PoseLandmarker.create_from_options(opts)
 
 
-def frame_landmarks(mp, lm, frame_bgr, ts_ms):
+def frame_landmarks(mp, lm, frame_bgr, ts_ms, max_dimension=640):
     """Return dict of pixel coords + visibility for the joints we use, or None."""
     h, w = frame_bgr.shape[:2]
+    scale = min(1.0, max_dimension / max(h, w))
+    if scale < 1:
+        frame_bgr = cv2.resize(
+            frame_bgr, (round(w * scale), round(h * scale)), interpolation=cv2.INTER_AREA
+        )
     img = mp.Image(image_format=mp.ImageFormat.SRGB, data=cv2.cvtColor(frame_bgr, cv2.COLOR_BGR2RGB))
     res = lm.detect_for_video(img, ts_ms)
     if not res.pose_landmarks:
@@ -84,7 +89,22 @@ def frame_features(df):
     # hip below knee, normalized by thigh length (>0 means hip crease below knee = full depth)
     thigh = np.linalg.norm(pt(df, hip) - pt(df, knee), axis=1) + 1e-9
     f["hip_depth"] = (pt(df, hip)[:, 1] - pt(df, knee)[:, 1]) / thigh
-    # valgus (front view): knee width / ankle width. < ~1 means knees caving in.
+    # The inward knee displacement from the hip-to-ankle line, normalized by
+    # leg length. Positive values indicate medial movement toward the body midline.
+    mid_x = (df[f"x{L_HIP}"].to_numpy(float) + df[f"x{R_HIP}"].to_numpy(float)) / 2
+
+    def medial_deviation(hip_i, knee_i, ank_i):
+        hip_pt, knee_pt, ank_pt = pt(df, hip_i), pt(df, knee_i), pt(df, ank_i)
+        fraction = (knee_pt[:, 1] - hip_pt[:, 1]) / (ank_pt[:, 1] - hip_pt[:, 1] + 1e-9)
+        line_x = hip_pt[:, 0] + np.clip(fraction, 0, 1) * (ank_pt[:, 0] - hip_pt[:, 0])
+        inward = np.sign(mid_x - hip_pt[:, 0])
+        leg_length = np.linalg.norm(ank_pt - hip_pt, axis=1) + 1e-9
+        return (knee_pt[:, 0] - line_x) * inward / leg_length
+
+    left_valgus = medial_deviation(L_HIP, L_KNEE, L_ANK)
+    right_valgus = medial_deviation(R_HIP, R_KNEE, R_ANK)
+    f["valgus_deviation"] = np.maximum(left_valgus, right_valgus)
+    # Retain this width ratio as a diagnostic feature, not the valgus classifier.
     kw = np.abs(df[f"x{L_KNEE}"] - df[f"x{R_KNEE}"])
     aw = np.abs(df[f"x{L_ANK}"] - df[f"x{R_ANK}"]) + 1e-9
     f["knee_ankle_ratio"] = kw / aw
@@ -104,14 +124,14 @@ class RepCounter:
             self.state, self.cur = "DOWN", {"start": i, "bottom": i, "min_knee_angle": ka,
                                             "max_hip_depth": feats["hip_depth"],
                                             "max_torso_lean": feats["torso_lean"],
-                                            "min_knee_ankle_ratio": feats["knee_ankle_ratio"]}
+                                            "max_valgus_deviation": feats["valgus_deviation"]}
         elif self.state == "DOWN":
             c = self.cur
             if ka < c["min_knee_angle"]:
                 c["min_knee_angle"], c["bottom"] = ka, i
             c["max_hip_depth"] = max(c["max_hip_depth"], feats["hip_depth"])
             c["max_torso_lean"] = max(c["max_torso_lean"], feats["torso_lean"])
-            c["min_knee_ankle_ratio"] = min(c["min_knee_ankle_ratio"], feats["knee_ankle_ratio"])
+            c["max_valgus_deviation"] = max(c["max_valgus_deviation"], feats["valgus_deviation"])
             if ka > self.up_t:
                 self.state, c["end"] = "UP", i
                 self.cur = None
@@ -126,13 +146,19 @@ def predict(rep, th, view):
     if view == "side":
         p["lean_err"] = int(rep["max_torso_lean"] > th["lean_err"])
     if view == "front":
-        p["valgus_err"] = int(rep["min_knee_ankle_ratio"] < th["valgus_err"])
+        p["valgus_err"] = int(rep["max_valgus_deviation"] > th["valgus_err"])
     return p
 
 
 FEATURE_FOR = {"depth_err": ("min_knee_angle", ">"), "lean_err": ("max_torso_lean", ">"),
-               "valgus_err": ("min_knee_ankle_ratio", "<")}
-DEFAULT_TH = {"depth_err": 100.0, "lean_err": 45.0, "valgus_err": 0.9}
+               "valgus_err": ("max_valgus_deviation", ">")}
+ROBUSTNESS_BASELINES = {
+    "camera_angle": "side_90",
+    "lighting": "bright",
+    "speed": "normal",
+    "person": "anthony",
+}
+DEFAULT_TH = {"depth_err": 100.0, "lean_err": 45.0, "valgus_err": 0.05}
 DEFAULT_REP_TH = {"down_angle": 140.0, "up_angle": 160.0}
 
 
@@ -244,9 +270,34 @@ def cmd_reps():
 
 
 def load_labeled():
-    reps = pd.read_csv("labels.csv")
+    if not os.path.exists("labels.csv"):
+        sys.exit("Missing consensus labels.csv. Fill both annotator files and run reconcile_labels.py first.")
+    reps = pd.read_csv(
+        "labels.csv",
+        dtype={error: str for error in ERRORS},
+        keep_default_na=False,
+    )
     clips = pd.read_csv("clips.csv")  # clip, person, view, lighting, speed, camera_angle, split, true_reps
-    return reps.merge(clips, on="clip")
+    required = {"clip", "rep", *ERRORS}
+    if not required.issubset(reps.columns):
+        sys.exit("labels.csv must include clip, rep, depth_err, valgus_err, and lean_err.")
+    merged = reps.merge(clips, on="clip", validate="many_to_one")
+    normalized_labels = {error: [] for error in ERRORS}
+    for row in merged.itertuples(index=False):
+        visible = VIEW_FOR
+        for error in ERRORS:
+            value = str(getattr(row, error)).strip().upper()
+            can_assess = row.view in visible[error]
+            if can_assess and value not in ("0", "1", "NA"):
+                sys.exit(f"Missing/invalid {error} label for {row.clip}, rep {row.rep}.")
+            if not can_assess and value:
+                sys.exit(f"{error} is not assessed from {row.view} view ({row.clip}, rep {row.rep}).")
+            normalized_labels[error].append(
+                np.nan if value in ("", "NA") else int(value)
+            )
+    for error, values in normalized_labels.items():
+        merged[error] = values
+    return merged
 
 
 def cmd_calibrate():
@@ -254,8 +305,11 @@ def cmd_calibrate():
     th = {}
     for err, (feat, op) in FEATURE_FOR.items():
         sub = cal[cal.view.isin(VIEW_FOR[err])].dropna(subset=[err])
-        if sub.empty:
-            th[err] = DEFAULT_TH[err]; continue
+        if set(sub[err].unique()) != {0, 1}:
+            sys.exit(
+                f"Calibration set needs both correct and error examples for {err}; "
+                f"currently has {sorted(sub[err].dropna().unique())}."
+            )
         best = (-1, -1, DEFAULT_TH[err])
         for t in np.unique(sub[feat]):
             yhat = (sub[feat] >= t) if op == ">" else (sub[feat] <= t)
@@ -282,10 +336,17 @@ def scores(d, th):
 
 
 def cmd_evaluate():
+    d = load_labeled()
+    if not os.path.exists("thresholds.json"):
+        sys.exit("Missing thresholds.json. Run calibration after consensus labels are complete.")
     th = json.load(open("thresholds.json"))
-    d = load_labeled(); test = d[d.split == "test"]
+    test = d[d.split == "test"]
     print("\n== Overall test set ==")
     print(scores(test, th).round(3).to_string(index=False))
+    for err in ERRORS:
+        values = set(test[test.view.isin(VIEW_FOR[err])][err].dropna().unique())
+        if values != {0, 1}:
+            print(f"Warning: test labels for {err} do not include both classes; its F1 is not conclusive.")
     # rep counting accuracy
     det = d.groupby("clip").rep.max().rename("detected")
     clips = pd.read_csv("clips.csv").set_index("clip")
@@ -298,10 +359,20 @@ def cmd_evaluate():
     for factor in ["camera_angle", "lighting", "speed", "person"]:
         if factor not in test:
             continue
+        baseline = ROBUSTNESS_BASELINES[factor]
+        baseline_scores = scores(test[test[factor] == baseline], th)
+        baseline_f1 = dict(zip(baseline_scores["error"], baseline_scores["f1"]))
         for val, g in test.groupby(factor):
             s = scores(g, th)
             if not s.empty:
-                print(f"{factor}={val}: " + ", ".join(f"{r.error} F1={r.f1:.2f} (n={r.reps})" for r in s.itertuples()))
+                parts = []
+                for row in s.itertuples():
+                    delta = baseline_f1.get(row.error)
+                    delta_text = "baseline" if val == baseline else (
+                        f"delta={row.f1 - delta:+.2f}" if delta is not None else "delta=n/a"
+                    )
+                    parts.append(f"{row.error} F1={row.f1:.2f} {delta_text} (n={row.reps})")
+                print(f"{factor}={val}: " + ", ".join(parts))
     print("\nNote: if a condition has <10 reps, report it but say the estimate is noisy.")
 
 
@@ -310,35 +381,47 @@ def cmd_live(view="side", src=0):
     rep_th = json.load(open("rep_thresholds.json")) if os.path.exists("rep_thresholds.json") else DEFAULT_REP_TH
     mp, lm = make_landmarker()
     cap = cv2.VideoCapture(int(src) if str(src).isdigit() else src)
+    if not cap.isOpened():
+        lm.close()
+        sys.exit(f"Could not open video source {src!r}. Check camera permissions and device index.")
     rc, buf, reps, msg = RepCounter(rep_th["down_angle"], rep_th["up_angle"]), [], 0, ""
     t0, lat, i = time.time(), [], 0
-    while True:
-        ok, frame = cap.read()
-        if not ok:
-            break
-        t = time.time()
-        d = frame_landmarks(mp, lm, frame, int((t - t0) * 1000))
-        if d:
-            buf = (buf + [d])[-5:]
-            feats = frame_features(pd.DataFrame(buf)).iloc[-1].to_dict()
-            rep = rc.update(i, feats)
-            if rep:
-                reps += 1
-                errs = [e for e, v in predict(rep, th, view).items() if v]
-                msg = "GOOD REP" if not errs else " / ".join(
-                    {"depth_err": "GO DEEPER", "lean_err": "CHEST UP", "valgus_err": "KNEES OUT"}[e] for e in errs)
-            for i_ in KEEP:
-                cv2.circle(frame, (int(d[f"x{i_}"]), int(d[f"y{i_}"])), 5, (0, 255, 0), -1)
-        lat.append((time.time() - t) * 1000); i += 1
-        fps = i / (time.time() - t0)
-        cv2.putText(frame, f"Reps {reps}  {msg}", (20, 40), cv2.FONT_HERSHEY_SIMPLEX, 1,
-                    (0, 255, 0) if msg == "GOOD REP" else (0, 0, 255), 2)
-        cv2.putText(frame, f"FPS {fps:.1f}  latency {np.mean(lat[-30:]):.0f} ms", (20, 80),
-                    cv2.FONT_HERSHEY_SIMPLEX, 0.7, (255, 255, 255), 2)
-        cv2.imshow("squat", frame)
-        if cv2.waitKey(1) & 0xFF == ord("q"):
-            break
-    print(f"Avg FPS {fps:.1f}, mean per-frame latency {np.mean(lat):.1f} ms")
+    try:
+        while True:
+            ok, frame = cap.read()
+            if not ok:
+                break
+            t = time.time()
+            d = frame_landmarks(mp, lm, frame, int((t - t0) * 1000))
+            if d:
+                buf = (buf + [d])[-5:]
+                feats = frame_features(pd.DataFrame(buf)).iloc[-1].to_dict()
+                rep = rc.update(i, feats)
+                if rep:
+                    reps += 1
+                    errs = [e for e, v in predict(rep, th, view).items() if v]
+                    msg = "GOOD REP" if not errs else " / ".join(
+                        {"depth_err": "GO DEEPER", "lean_err": "CHEST UP", "valgus_err": "KNEES OUT"}[e] for e in errs)
+                for i_ in KEEP:
+                    cv2.circle(frame, (int(d[f"x{i_}"]), int(d[f"y{i_}"])), 5, (0, 255, 0), -1)
+            lat.append((time.time() - t) * 1000); i += 1
+            fps = i / (time.time() - t0)
+            cv2.putText(frame, f"Reps {reps}  {msg}", (20, 40), cv2.FONT_HERSHEY_SIMPLEX, 1,
+                        (0, 255, 0) if msg == "GOOD REP" else (0, 0, 255), 2)
+            cv2.putText(frame, f"FPS {fps:.1f}  latency {np.mean(lat[-30:]):.0f} ms", (20, 80),
+                        cv2.FONT_HERSHEY_SIMPLEX, 0.7, (255, 255, 255), 2)
+            cv2.imshow("squat", frame)
+            if cv2.waitKey(1) & 0xFF == ord("q"):
+                break
+    finally:
+        cap.release()
+        lm.close()
+        cv2.destroyAllWindows()
+    elapsed = time.time() - t0
+    if not lat:
+        print("No frames were received from the video source.")
+        return
+    print(f"Avg FPS {i / elapsed:.1f}, mean per-frame latency {np.mean(lat):.1f} ms")
 
 
 if __name__ == "__main__":

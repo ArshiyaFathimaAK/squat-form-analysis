@@ -2,3 +2,5 @@ venv/
 landmarks/
 __pycache__/
 *.task
+signed_consent/
+consent_records/
