@@ -33,12 +33,19 @@ Splits are assigned by clip, never by repetition.
 python squat_pipeline.py extract videos
 python squat_pipeline.py reps
 python create_labels.py
+python review_rep.py anthony_01 1
+# Two annotators independently fill annotations\annotator_1.csv and
+# annotations\annotator_2.csv; use 0, 1, or NA for visible errors.
+python reconcile_labels.py
 python squat_pipeline.py calibrate
 python squat_pipeline.py evaluate
+python benchmark.py videos\anthony_02.MOV
 python squat_pipeline.py live side
 ```
 
 Or use `live front` for a front-view webcam.
+`reconcile_labels.py` creates an adjudication template if annotators disagree;
+complete it after discussion, then rerun the script.
 
 ## How it works
 
@@ -46,23 +53,32 @@ Or use `live front` for a front-view webcam.
 2. NumPy calculates knee angle, torso lean, hip depth, and knee-to-ankle ratio.
 3. The repetition counter transitions through standing and squatting states using a hysteresis threshold.
 4. Repetition thresholds are selected using `true_reps` from calibration clips only; test-clip counts are never used by the detector.
-5. Calibration chooses form-error thresholds using calibration labels only.
-6. Evaluation measures precision, recall, F1, robustness, and repetition accuracy.
-7. Live mode overlays repetition count and form messages.
+5. Two annotators independently label each visible error in the templates.
+6. Disagreements are recorded and must be adjudicated before consensus labels are written.
+7. Calibration chooses form-error thresholds using consensus labels from calibration clips only.
+8. Evaluation measures precision, recall, F1, robustness deltas against fixed baseline conditions, and held-out repetition accuracy.
+9. `benchmark.py` measures recorded-video pose throughput; webcam mode separately shows end-to-end live timing.
 
 ## Labeling protocol
 
-`create_labels.py` is a geometry-derived starting point, not a substitute for human annotation.
-For final publication:
+`create_labels.py` creates blank independent annotation templates. It does not label errors.
+For each visible error, enter `0`, `1`, or `NA` if the rep cannot be judged from the video:
 
-1. Open `reps_to_label.csv`.
-2. Play each clip near `bottom_s`.
-3. Label `depth_err`, `lean_err`, and `valgus_err` with `0` or `1`.
-4. Two team members label independently.
-5. Resolve disagreements and save the consensus as `labels.csv`.
-6. Preserve a separate record of disagreements and Cohen's kappa or percent agreement.
+1. Use `review_rep.py <clip> <rep>` to inspect the video around the detected bottom.
+2. Annotators work independently in their own CSV file; do not copy labels between files.
+3. Use `reconcile_labels.py` to calculate agreement, create an adjudication template, and write consensus `labels.csv` only after disagreements are resolved.
+4. Keep the two original annotation files and the adjudication record with the project evidence.
 
-Depth is visible from side and front views. Lean is visible from side. Valgus and knee alignment are visible from front.
+Depth is assessed from side and front views. Excessive torso lean is assessed from side. The front-view valgus feature measures inward knee displacement from the hip-to-ankle line, normalized by leg length; it is still a 2D proxy and needs positive examples and human validation. The shoulder-to-hip torso angle cannot reliably distinguish a rounded back from ordinary forward torso lean; report it as a lean proxy unless the feature definition is improved and relabeled.
+
+Annotation codebook:
+
+- `depth_err=1`: at the lowest point, the hip crease does not reach approximately knee height.
+- `lean_err=1`: from the side, the torso leans forward excessively for the participant's movement; do not label rounded-back shape from this proxy.
+- `valgus_err=1`: from the front, one or both knees visibly move inward relative to the hip-to-ankle line during the repetition.
+- Use `0` for an assessable repetition without the error and `NA` if the relevant body landmarks are occluded or the clip is not judgeable.
+
+Calibration stops with an explicit error if a visible error has no positive or no negative examples in the calibration split. Add correctly labeled examples rather than using a default threshold to imply the class was evaluated.
 
 ## Participant consent
 
@@ -78,15 +94,29 @@ Before recording or publishing identifiable video:
 
 - `landmarks/`: pose CSVs for each clip
 - `reps_to_label.csv`: detected repetitions and extracted features
-- `labels.csv`: geometry-derived provisional labels
-- `thresholds.json`: calibrated thresholds
+- `annotations/annotator_1.csv` and `annotations/annotator_2.csv`: independent blank templates
+- `annotations/adjudication.csv`: created only when annotators disagree
+- `labels.csv`: consensus labels, created only after completed annotation and adjudication
+- `labels_provisional.csv` and `thresholds_provisional.json`: legacy geometry-derived artifacts; do not use for final evaluation
+- `thresholds.json`: calibrated thresholds, created from consensus labels
 - `rep_thresholds.json`: repetition thresholds learned from calibration clips
-- `create_labels.py`: reproducible provisional labeling
+- `create_labels.py`: creates blank annotation templates without overwriting existing work
+- `reconcile_labels.py`: agreement, adjudication, and consensus workflow
+- `benchmark_results.json`: recorded-video benchmark output
+- `PARTICIPANT_CONSENT_TEMPLATE.md`: unsigned consent aid; signed records belong outside Git
+- `review_rep.py`: opens a clip around a selected repetition
 
 ## Validation status
 
 With the current calibration split, held-out repetition counting is exact on 13 of 14 test clips, with a mean absolute error of 0.07 repetitions per clip. `anthony_06` is undercounted by one repetition and should be manually inspected. This is measured without using test clip counts during threshold selection.
 
-The current 1.00 depth and lean F1 results are computed against geometry-derived provisional labels that use the same features as the detector. They are not independent performance evidence. Knee-valgus labels currently have no positive examples. Do not claim the proposal's target of F1 > 0.80 is met until two people independently label the clips, disagreements are resolved, and the evaluation is rerun against consensus labels.
+No independent form-error evaluation is currently available. Earlier 1.00 depth and lean F1 values came from geometry-derived provisional labels that reused the detector's features and must not be reported as model performance. There is no confirmed valgus-positive ground truth yet. Do not claim the proposal's target of F1 > 0.80 is met until all clips are independently labeled, disagreements are resolved, and evaluation is rerun against consensus labels.
 
-Live FPS and latency still require measurement on the target laptop. Consent must be obtained from participants and documented before submission or sharing of identifiable recordings.
+`benchmark.py` reports local recorded-video throughput, not webcam-to-feedback latency. Run the webcam demo on the target laptop to capture actual live FPS and latency. Participant consent must be obtained and documented before submission or sharing of identifiable recordings; the signed records must stay outside Git.
+
+The current recorded-clip benchmark on this workstation processed 600 frames at 29.30 FPS (mean frame latency 33.84 ms, p95 34.47 ms) from a 29.57 FPS source. This is close to, but below, the source rate and excludes webcam/display overhead; the proposal's real-time webcam criterion is not yet demonstrated.
+
+Only two participants are currently represented, and the metadata does not encode distinct body-shape groups. It is not enough to substantiate body-shape robustness.
+The evaluation's camera, lighting, speed, and person subgroup comparisons are descriptive; the current clips do not fully balance or isolate every factor, so they do not prove causal robustness.
+
+The `videos/` recordings are currently tracked in the repository. Confirm that every participant explicitly agreed to this storage and any planned sharing before pushing or submitting the repository. If that permission is absent, do not distribute the videos; retain them locally with consent and submit only permitted de-identified data.
