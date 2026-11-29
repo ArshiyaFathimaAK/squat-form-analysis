@@ -24,6 +24,7 @@ Put videos in `videos/`. `clips.csv` contains one row per clip:
 - `speed`: `slow`, `normal`, or `fast`
 - `true_reps`
 - `split`: `calib` or `test`
+- `intentional_form_error`: `1` for a clip intentionally demonstrating a form error; this does not change its repetition-count ground truth or encode a specific error label
 
 Splits are assigned by clip, never by repetition.
 
@@ -108,9 +109,9 @@ Before recording or publishing identifiable video:
 
 ## Validation status
 
-With the current calibration split, held-out repetition counting is exact on 13 of 14 test clips, with a mean absolute error of 0.07 repetitions per clip. `anthony_06` is undercounted by one repetition and should be manually inspected. This is measured without using test clip counts during threshold selection.
+With the current calibration split, held-out repetition counting is exact on 13 of 14 test clips, with a mean absolute error of 0.07 repetitions per clip. `anthony_06` was intentionally recorded as a form-error example and its true repetition count remains 8. The detector counts 7, so this is still a one-repetition undercount, not an intentional exception to the counting metric. Test counts are not used during threshold selection.
 
-No independent form-error evaluation is currently available. Earlier 1.00 depth and lean F1 values came from geometry-derived provisional labels that reused the detector's features and must not be reported as model performance. There is no confirmed valgus-positive ground truth yet. Do not claim the proposal's target of F1 > 0.80 is met until all clips are independently labeled, disagreements are resolved, and evaluation is rerun against consensus labels.
+The checked-in annotator templates are blank, and no consensus labels or calibrated form-error thresholds are available. Earlier 1.00 depth and lean F1 values came from geometry-derived provisional labels that reused the detector's features and must not be reported as independently validated performance. There is no confirmed valgus-positive ground truth yet. Do not claim the proposal's target of F1 > 0.80 is met until human consensus labels exist, disagreements are resolved, and evaluation is rerun against those labels.
 
 `benchmark.py` reports local recorded-video throughput, not webcam-to-feedback latency. Run the webcam demo on the target laptop to capture actual live FPS and latency. Participant consent must be obtained and documented before submission or sharing of identifiable recordings; the signed records must stay outside Git.
 
