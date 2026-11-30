@@ -83,12 +83,23 @@ class RepCountingTests(unittest.TestCase):
         angles = [170, 120, 100, 106, 98, 122, 112, 131, 128, 135, 150]
         self.assertEqual(len(count_reps(self.features(angles), 130, 140)), 1)
 
+    def test_front_view_counts_squats_with_straight_looking_knees(self):
+        heights = [100, 100, 90, 60, 45, 60, 98, 100, 85, 50, 40, 70, 99]
+        valgus = [0, 0, 0.5, 0.04, -0.05, -0.05, 0, 0, 0.5, -0.1, -0.12, -0.1, 0]
+        features = self.features([172] * len(heights))
+        features["leg_height"], features["valgus_deviation"] = heights, valgus
+        reps = count_reps(features, 130, 140, view="front")
+        self.assertEqual([r["bottom"] for r in reps], [4, 10])
+        self.assertAlmostEqual(reps[0]["max_valgus_deviation"], 0.04)
+        self.assertAlmostEqual(reps[1]["max_valgus_deviation"], -0.1)
+        self.assertEqual(len(count_reps(features, 130, 140)), 0)
+
     def test_phases(self):
         counter, phases = RepCounter(130, 140), []
         for i, angle in enumerate([170, 120, 80, 85, 110, 150]):
             counter.update(i, {"knee_angle": angle, "hip_depth": 0,
                                "torso_lean": 0, "valgus_deviation": 0})
-            phases.append(counter.phase(angle))
+            phases.append(counter.phase())
         self.assertEqual(phases, ["STANDING", "DESCENT", "DESCENT", "BOTTOM", "ASCENT", "STANDING"])
 
 

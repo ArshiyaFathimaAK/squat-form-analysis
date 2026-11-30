@@ -110,6 +110,9 @@ def raw_features(cols):
     kw = np.abs(cols[f"x{L_KNEE}"] - cols[f"x{R_KNEE}"])
     aw = np.abs(cols[f"x{L_ANK}"] - cols[f"x{R_ANK}"]) + 1e-9
     f["knee_ankle_ratio"] = kw / aw
+    # Vertical hip-to-ankle distance, used to track front-view squats.
+    f["leg_height"] = ((cols[f"y{L_ANK}"] + cols[f"y{R_ANK}"])
+                       - (cols[f"y{L_HIP}"] + cols[f"y{R_HIP}"])) / 2
     return f
 
 
@@ -127,63 +130,87 @@ def live_features(buffer):
 
 # ---------------------------------------------------------------- rep counting
 class RepCounter:
-    """Knee-angle state machine with hysteresis: UP -> DOWN when < down_t, back UP when > up_t.
+    """Squat-angle state machine with hysteresis: UP -> DOWN when < down_t, back UP when > up_t.
 
-    A repetition without full lockout also ends when the knee has recovered by
-    RECOVERY degrees from the bottom, gone back above down_t, and then bent again
+    Side view uses the knee angle. From the front the 2D knee angle can stay nearly
+    straight in a deep squat (especially with knees caving in), so the front view
+    uses hip drop instead: leg height relative to the tallest height seen so far,
+    converted to the knee angle of a leg with equal thigh and shin lengths.
+
+    A repetition without full lockout also ends when the angle has recovered by
+    RECOVERY degrees from the bottom, gone back above down_t, and then dropped again
     by REBEND degrees. Otherwise two squats without a full stand merge into one.
     """
     RECOVERY = 30.0
     REBEND = 10.0
+    DEEP = 110.0  # front-view valgus is only measured below this squat angle
 
-    def __init__(self, down_t=140, up_t=160):
-        self.down_t, self.up_t, self.state, self.cur = down_t, up_t, "UP", None
+    def __init__(self, down_t=140, up_t=160, view="side"):
+        self.down_t, self.up_t, self.view = down_t, up_t, view
+        self.state, self.cur = "UP", None
         self.peak, self.peak_i = None, None
+        self.tallest, self.angle, self.lowest = 0.0, None, None
+
+    def _squat_angle(self, feats):
+        if self.view != "front":
+            return feats["knee_angle"]
+        self.tallest = max(self.tallest, feats["leg_height"])
+        if self.tallest <= 0:
+            return 180.0
+        ratio = np.clip(feats["leg_height"] / self.tallest, 0, 1)
+        return float(np.degrees(2 * np.arcsin(ratio)))
 
     def update(self, i, feats):
         """feats: dict of current-frame features. Returns finished rep dict or None."""
-        ka = feats["knee_angle"]
-        if self.state == "UP" and ka < self.down_t:
-            self.state, self.cur = "DOWN", self._new_rep(i, feats)
-            self.peak, self.peak_i = ka, i
+        a = self.angle = self._squat_angle(feats)
+        if self.state == "UP" and a < self.down_t:
+            self.state = "DOWN"
+            self._start_rep(i, feats)
         elif self.state == "DOWN":
             c = self.cur
             if (self.peak > self.down_t
-                    and self.peak - c["min_knee_angle"] >= self.RECOVERY
-                    and self.peak - ka >= self.REBEND):
+                    and self.peak - self.lowest >= self.RECOVERY
+                    and self.peak - a >= self.REBEND):
                 c["end"] = self.peak_i
-                self.cur = self._new_rep(i, feats)
-                self.peak, self.peak_i = ka, i
+                self._start_rep(i, feats)
                 return c
-            if ka < c["min_knee_angle"]:
-                c["min_knee_angle"], c["bottom"] = ka, i
-                self.peak, self.peak_i = ka, i
-            elif ka > self.peak:
-                self.peak, self.peak_i = ka, i
+            valgus = feats["valgus_deviation"]
+            if a < self.lowest:
+                self.lowest, c["bottom"] = a, i
+                self.peak, self.peak_i = a, i
+                if not self.deep_seen:
+                    c["max_valgus_deviation"] = valgus
+            elif a > self.peak:
+                self.peak, self.peak_i = a, i
+            c["min_knee_angle"] = min(c["min_knee_angle"], feats["knee_angle"])
             c["max_hip_depth"] = max(c["max_hip_depth"], feats["hip_depth"])
             c["max_torso_lean"] = max(c["max_torso_lean"], feats["torso_lean"])
-            c["max_valgus_deviation"] = max(c["max_valgus_deviation"], feats["valgus_deviation"])
-            if ka > self.up_t:
+            if self.view != "front" or a < self.DEEP:
+                c["max_valgus_deviation"] = (max(c["max_valgus_deviation"], valgus)
+                                             if self.deep_seen else valgus)
+                self.deep_seen = True
+            if a > self.up_t:
                 self.state, c["end"] = "UP", i
                 self.cur = None
                 return c
         return None
 
-    @staticmethod
-    def _new_rep(i, feats):
-        return {"start": i, "bottom": i, "min_knee_angle": feats["knee_angle"],
-                "max_hip_depth": feats["hip_depth"],
-                "max_torso_lean": feats["torso_lean"],
-                "max_valgus_deviation": feats["valgus_deviation"]}
+    def _start_rep(self, i, feats):
+        self.cur = {"start": i, "bottom": i, "min_knee_angle": feats["knee_angle"],
+                    "max_hip_depth": feats["hip_depth"],
+                    "max_torso_lean": feats["torso_lean"],
+                    "max_valgus_deviation": feats["valgus_deviation"]}
+        self.lowest = self.peak = self.angle
+        self.peak_i = i
+        self.deep_seen = self.view != "front" or self.angle < self.DEEP
 
-    def phase(self, knee_angle):
+    def phase(self):
         """Current squat phase: STANDING, DESCENT, BOTTOM or ASCENT."""
         if self.state == "UP":
             return "STANDING"
-        lowest = self.cur["min_knee_angle"]
-        if knee_angle <= lowest:
+        if self.angle <= self.lowest:
             return "DESCENT"
-        return "BOTTOM" if knee_angle <= lowest + 10 else "ASCENT"
+        return "BOTTOM" if self.angle <= self.lowest + 10 else "ASCENT"
 
 
 # ---------------------------------------------------------------- rules
@@ -224,11 +251,11 @@ def prf(y, yhat):
     return p, r, f, int(y.sum())
 
 
-def count_reps(features, down_angle, up_angle):
-    counter = RepCounter(down_t=down_angle, up_t=up_angle)
+def count_reps(features, down_angle, up_angle, view="side"):
+    counter = RepCounter(down_t=down_angle, up_t=up_angle, view=view)
     reps = []
-    for idx in range(len(features)):
-        rep = counter.update(idx, features.iloc[idx].to_dict())
+    for idx, row in enumerate(features.to_dict("records")):
+        rep = counter.update(idx, row)
         if rep:
             reps.append(rep)
     return reps
@@ -265,6 +292,9 @@ def cmd_reps():
     clips = pd.read_csv("clips.csv") if os.path.exists("clips.csv") else pd.DataFrame()
     metadata = clips.set_index("clip") if not clips.empty else pd.DataFrame()
     data = {}
+    def view_of(clip):
+        return metadata.loc[clip, "view"] if clip in metadata.index else "side"
+
     for path in sorted(glob.glob("landmarks/*.csv")):
         clip = os.path.splitext(os.path.basename(path))[0]
         if clip in ("kwon_8", "kwon_9"):
@@ -286,16 +316,19 @@ def cmd_reps():
             for down in range(110, 151, 5):
                 for up in range(down + 10, 171, 5):
                     error = sum(
-                        abs(len(count_reps(data[clip][1], down, up))
+                        abs(len(count_reps(data[clip][1], down, up, view_of(clip)))
                             - int(metadata.loc[clip, "true_reps"]))
                         for clip in calibration_clips
                     )
                     candidates.append((error, down, up))
 
     if candidates:
-        # Lower transition angles break calibration ties in favor of detecting
-        # shallow or fast repetitions without consulting held-out clip counts.
-        error, down, up = min(candidates)
+        # Many settings tie on calibration; take the one nearest the middle of the
+        # tied range so the choice has margin instead of sitting on an edge.
+        error = min(candidates)[0]
+        tied = [(d, u) for e, d, u in candidates if e == error]
+        mid = np.mean(tied, axis=0)
+        down, up = min(tied, key=lambda t: (abs(t[0] - mid[0]) + abs(t[1] - mid[1]), t))
         rep_th = {"down_angle": float(down), "up_angle": float(up)}
         print(f"Rep thresholds from calibration clips: down={down}, up={up} "
               f"(calibration count error={error})")
@@ -307,7 +340,7 @@ def cmd_reps():
 
     out = []
     for clip, (df, features) in sorted(data.items()):
-        reps = count_reps(features, rep_th["down_angle"], rep_th["up_angle"])
+        reps = count_reps(features, rep_th["down_angle"], rep_th["up_angle"], view_of(clip))
         for n, rep in enumerate(reps, 1):
             out.append({"clip": clip, "rep": n,
                         "start_s": round(df.t.iloc[rep["start"]], 2),
@@ -418,6 +451,16 @@ def matched_groups(clips, factor):
             yield dict(zip(others, key)), g
 
 
+BASELINE_SETUP = {"lighting": ["bright"], "speed": ["normal"],
+                  "camera_angle": ["side_90", "front_0"]}
+
+
+def print_scores(title, d, th):
+    table = scores(d, th)
+    print(f"\n== {title}: {d['clip'].nunique()} test clips ==")
+    print("No assessable repetitions." if table.empty else table.round(3).to_string(index=False))
+
+
 def print_robustness(test, clips, th):
     print("\n== Robustness: matched test clips, one factor changed ==")
     for factor in ["camera_angle", "lighting", "speed", "person"]:
@@ -481,8 +524,15 @@ def cmd_evaluate(labels="labels.csv", thresholds="thresholds.json"):
         th = json.load(f)
     d = load_labeled(labels)
     test = d[d.split == "test"]
-    print("\n== Overall test set ==")
-    print(scores(test, th).round(3).to_string(index=False))
+    print_scores("Overall test set", test, th)
+    baseline = test
+    for factor, allowed in BASELINE_SETUP.items():
+        if factor in test:
+            baseline = baseline[baseline[factor].isin(allowed)]
+    print_scores("Baseline setup (bright, normal speed, side_90/front_0)", baseline, th)
+    if "source" in test:
+        for source, group in test.groupby("source"):
+            print_scores(f"Source: {source} clips", group, th)
     for err in ERRORS:
         if err not in th:
             print(f"{err}: not evaluated (no calibrated threshold).")
@@ -501,7 +551,7 @@ def live_step(d, buffer, counter, i, th, view):
     buffer = (buffer + [d])[-5:]
     feats = live_features(buffer)
     rep = counter.update(i, feats)
-    phase = counter.phase(feats["knee_angle"])
+    phase = counter.phase()
     cue = None
     if rep:
         errs = [e for e, value in predict(rep, th, view).items() if value]
@@ -530,7 +580,7 @@ def cmd_live(view="side", src=0):
     window_name = "Squat Form Analysis"
     recorder = SessionRecorder()
     state = {
-        "counter": RepCounter(rep_th["down_angle"], rep_th["up_angle"]),
+        "counter": RepCounter(rep_th["down_angle"], rep_th["up_angle"], view),
         "buffer": [],
         "rep_count": 0,
         "feedback": "",
@@ -565,7 +615,7 @@ def cmd_live(view="side", src=0):
                     state["message"] = "Save the stopped session before starting another."
                 else:
                     recorder.start(view)
-                    state["counter"] = RepCounter(rep_th["down_angle"], rep_th["up_angle"])
+                    state["counter"] = RepCounter(rep_th["down_angle"], rep_th["up_angle"], view)
                     state["buffer"] = []
                     state["rep_count"] = 0
                     state["feedback"] = ""

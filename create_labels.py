@@ -27,10 +27,17 @@ def main():
     os.makedirs("annotations", exist_ok=True)
     for name in ANNOTATORS:
         path = os.path.join("annotations", name)
-        if os.path.exists(path):
+        if not os.path.exists(path):
+            template.to_csv(path, index=False)
+            continue
+        existing = pd.read_csv(path, dtype=str, keep_default_na=False)
+        known = set(zip(existing["clip"], existing["rep"].astype(int)))
+        new = template[[key not in known for key in zip(template["clip"], template["rep"])]]
+        if new.empty:
             print(f"Preserving existing annotations: {path}")
         else:
-            template.to_csv(path, index=False)
+            pd.concat([existing, new.astype(str)]).to_csv(path, index=False)
+            print(f"Added {len(new)} blank rows to {path}; existing labels unchanged")
     print(f"Prepared {len(template)} rows for two independent annotators in annotations/.")
     print("Use 0, 1, or NA for visible errors; leave view-inapplicable errors blank.")
 

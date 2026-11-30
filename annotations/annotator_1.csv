@@ -1,24 +1,24 @@
 clip,rep,view,bottom_s,depth_err,lean_err,valgus_err,notes
-anthony_01,1,front,1.52,0,,0,
-anthony_01,2,front,4.79,0,,0,
+anthony_01,1,front,1.45,0,,0,
+anthony_01,2,front,4.72,0,,0,
 anthony_01,3,front,7.59,0,,0,
-anthony_01,4,front,11.03,0,,0,
+anthony_01,4,front,11.1,0,,0,
 anthony_01,5,front,14.6,0,,0,
-anthony_01,6,front,18.21,0,,0,
+anthony_01,6,front,18.25,0,,0,
 anthony_01,7,front,22.46,0,,0,
-anthony_01,8,front,26.78,0,,0,
-anthony_02,1,front,1.15,0,,0,
+anthony_01,8,front,26.81,0,,0,
+anthony_02,1,front,1.12,0,,0,
 anthony_02,2,front,3.96,0,,0,
 anthony_02,3,front,6.66,0,,0,
-anthony_02,4,front,9.67,0,,0,
-anthony_02,5,front,13.39,0,,0,
+anthony_02,4,front,9.64,0,,0,
+anthony_02,5,front,13.33,0,,0,
 anthony_02,6,front,17.25,0,,0,
 anthony_02,7,front,21.71,0,,0,
 anthony_03,1,front,0.91,0,,0,
 anthony_03,2,front,2.62,0,,0,
 anthony_03,3,front,4.41,0,,0,
 anthony_03,4,front,6.09,0,,0,
-anthony_03,5,front,7.77,0,,0,
+anthony_03,5,front,7.74,0,,0,
 anthony_03,6,front,9.46,0,,0,
 anthony_03,7,front,11.0,0,,0,
 anthony_04,1,side,2.32,0,0,,
@@ -46,19 +46,19 @@ anthony_06,7,side,11.05,0,0,,
 anthony_06,8,side,12.83,0,0,,
 anthony_07,1,front,1.15,1,,0,entered from jointly reported team decision 2026-11-30
 anthony_07,2,front,3.81,1,,0,entered from jointly reported team decision 2026-11-30
-anthony_07,3,front,6.7,1,,0,entered from jointly reported team decision 2026-11-30
+anthony_07,3,front,6.64,1,,0,entered from jointly reported team decision 2026-11-30
 anthony_07,4,front,9.3,1,,0,entered from jointly reported team decision 2026-11-30
 anthony_07,5,front,12.03,1,,0,entered from jointly reported team decision 2026-11-30
-anthony_07,6,front,14.62,1,,0,entered from jointly reported team decision 2026-11-30
-anthony_07,7,front,17.48,1,,0,entered from jointly reported team decision 2026-11-30
-anthony_08,1,front,1.35,0,,1,entered from jointly reported team decision 2026-11-30
+anthony_07,6,front,14.59,1,,0,entered from jointly reported team decision 2026-11-30
+anthony_07,7,front,17.45,1,,0,entered from jointly reported team decision 2026-11-30
+anthony_08,1,front,1.31,0,,1,entered from jointly reported team decision 2026-11-30
 anthony_08,2,front,4.42,0,,1,entered from jointly reported team decision 2026-11-30
 anthony_08,3,front,6.94,0,,1,entered from jointly reported team decision 2026-11-30
 anthony_08,4,front,9.54,0,,1,entered from jointly reported team decision 2026-11-30
 anthony_08,5,front,12.37,0,,1,entered from jointly reported team decision 2026-11-30
-anthony_08,6,front,15.37,0,,1,entered from jointly reported team decision 2026-11-30
+anthony_08,6,front,15.34,0,,1,entered from jointly reported team decision 2026-11-30
 anthony_08,7,front,18.64,0,,1,entered from jointly reported team decision 2026-11-30
-anthony_08,8,front,21.91,0,,1,entered from jointly reported team decision 2026-11-30
+anthony_08,8,front,21.98,0,,1,entered from jointly reported team decision 2026-11-30
 anthony_09,1,side,2.58,0,0,,
 anthony_09,2,side,5.79,0,0,,
 anthony_09,3,side,8.96,0,0,,
@@ -118,33 +118,36 @@ kwon_06,4,side,10.31,0,0,,
 kwon_06,5,side,13.31,0,0,,
 kwon_06,6,side,16.26,0,0,,
 kwon_06,7,side,18.92,0,0,,
-kwon_07,1,front,1.51,0,,0,
+kwon_07,1,front,1.58,0,,0,
 kwon_07,2,front,4.46,0,,0,
 kwon_07,3,front,7.43,0,,0,
-kwon_07,4,front,10.36,0,,0,
-kwon_07,5,front,13.35,0,,0,
-kwon_07,6,front,16.2,0,,0,
-kwon_07,7,front,19.15,0,,0,
-kwon_07,8,front,22.15,0,,0,
-kwon_08,1,front,1.46,0,,0,
-kwon_08,2,front,4.28,0,,0,
+kwon_07,4,front,10.39,0,,0,
+kwon_07,5,front,13.38,0,,0,
+kwon_07,6,front,16.26,0,,0,
+kwon_07,7,front,19.2,0,,0,
+kwon_07,8,front,22.13,0,,0,
+kwon_08,1,front,1.51,0,,0,
+kwon_08,2,front,4.26,0,,0,
 kwon_08,3,front,6.82,0,,0,
 kwon_08,4,front,9.55,0,,0,
-kwon_08,5,front,12.32,0,,0,
-kwon_08,6,front,15.32,0,,0,
-kwon_08,7,front,18.1,0,,0,
+kwon_08,5,front,12.3,0,,0,
+kwon_08,6,front,15.25,0,,0,
+kwon_08,7,front,18.09,0,,0,
 kwon_08,8,front,20.94,0,,0,
-kwon_09,1,front,1.21,0,,0,
+kwon_09,1,front,1.23,0,,0,
 kwon_09,2,front,3.91,0,,0,
-kwon_09,3,front,6.48,0,,0,
-kwon_09,4,front,9.09,0,,0,
+kwon_09,3,front,6.46,0,,0,
+kwon_09,4,front,9.06,0,,0,
 kwon_09,5,front,11.78,0,,0,
 kwon_09,6,front,14.48,0,,0,
 kwon_09,7,front,17.26,0,,0,
 kwon_10,1,front,2.61,0,,0,
 kwon_10,2,front,4.64,0,,0,
-kwon_10,3,front,6.68,0,,0,
+kwon_10,3,front,6.7,0,,0,
 kwon_10,4,front,8.76,0,,0,
-kwon_10,5,front,10.76,0,,0,
+kwon_10,5,front,10.74,0,,0,
 kwon_10,6,front,12.72,0,,0,
-kwon_10,7,front,14.71,0,,0,
+kwon_10,7,front,14.68,0,,0,
+stranger_01,1,front,2.53,NA,,1,valgus entered from team report 2026-11-30; depth not reported
+stranger_01,2,front,5.73,NA,,1,valgus entered from team report 2026-11-30; depth not reported
+stranger_01,3,front,9.2,NA,,1,valgus entered from team report 2026-11-30; depth not reported

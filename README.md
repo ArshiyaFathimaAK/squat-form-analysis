@@ -24,6 +24,7 @@ Put videos in `videos/`. `clips.csv` contains one row per clip:
 - `speed`: `slow`, `normal`, or `fast`
 - `true_reps`
 - `split`: `calib` or `test`
+- `source`: `own` or `external`
 - `intentional_form_error`: `1` for a clip intentionally demonstrating a form error; this does not change its repetition-count ground truth or encode a specific error label
 
 Splits are assigned by clip, never by repetition.
@@ -70,7 +71,7 @@ complete it after discussion, then rerun the script.
 
 ## Labeling protocol
 
-`create_labels.py` creates blank independent annotation templates. It does not label errors.
+`create_labels.py` creates blank independent annotation templates. It adds blank rows for new repetitions and keeps existing labels. It does not label errors.
 For each visible error, enter `0`, `1`, or `NA` if the rep cannot be judged from the video:
 
 1. Use `review_rep.py <clip> <rep>` to inspect the video around the detected bottom.
@@ -119,13 +120,21 @@ Before recording or publishing identifiable video:
 
 ## Validation status
 
-**Repetition counting.** Counts are exact on all 20 clips (14 of 14 test clips). Thresholds are selected on calibration clips only. The partial-lockout rule was added after inspecting a missed repetition in the test clip `anthony_06`, so the test result is not fully blind; before that change it was 13 of 14.
+**Repetition counting.** Counts are exact on all 21 clips (14 of 14 test clips). Front-view counting uses hip drop because the 2D knee angle stays nearly straight when knees cave in. Thresholds are selected on calibration clips only. The partial-lockout rule was added after inspecting a missed repetition in the test clip `anthony_06`, so the test result is not fully blind; before that change it was 13 of 14.
 
-**Human labels.** Labels cover all 149 repetitions. On 2026-11-30 the team jointly reported: depth error on `anthony_06` reps 2 and 3, depth error on `anthony_07`, and valgus error on `anthony_08`; the clip-level reports were applied to every repetition in the clip. `anthony_06` rep 2 lean was not mentioned and was entered as no error. The same joint decision was entered in both annotator files, so agreement and kappa of 1.00 do not measure independent agreement.
+**Human labels.** Labels cover all 152 repetitions. On 2026-11-30 the team jointly reported: depth error on `anthony_06` reps 2 and 3, depth error on `anthony_07`, and valgus error on `anthony_08`; the clip-level reports were applied to every repetition in the clip. `anthony_06` rep 2 lean was not mentioned and was entered as no error. The same joint decision was entered in both annotator files, so agreement and kappa of 1.00 do not measure independent agreement.
 
-**Form errors (official labels).** Output is in `evaluation_results.txt`. Depth calibrates at `max_hip_depth <= -0.252`, but test precision, recall, and F1 are 0.00: both positives are missed and 10 repetitions are flagged, 7 of them in `anthony_08`. Valgus is not calibrated because its positives are only in the test clip `anthony_08`, and lean has no positives. The proposal's 0.80 F1 target is not met.
+**External clip.** `stranger_01` is marked `external` in `clips.csv` and in the calibration split. It is a YouTube video, not our own recording; complete `external_sources.csv` with the URL, creator, and license, and disclose it in the report. The team reported valgus error on all 3 repetitions; depth was not reported and is recorded as `NA`.
 
-**Confirmed labels and known mismatches.** The team confirmed these labels on 2026-11-30. `anthony_07` and `anthony_08` have similar measured hip depth (-0.71 to -0.33 and -0.63 to -0.20) but opposite depth labels, and the knees in `anthony_08` measure outward (valgus deviation -0.18 to -0.15), as in every clip labeled without valgus. `anthony_06` rep 3 is the deepest repetition in its clip.
+**Form errors (official labels).** Output is in `evaluation_results.txt`.
+
+- Depth: threshold `max_hip_depth <= -0.252`; test precision, recall, and F1 are 0.00 (both positives missed, 10 false alarms).
+- Valgus: threshold `max_valgus_deviation >= -0.048`, calibrated on only 3 positive repetitions, all from the external clip. Test precision 1.00, recall 0.125, F1 0.222 (1 of 8 positives found, no false alarms). All 8 test positives are in `anthony_08`, so baseline-setup valgus F1 is undefined.
+- Lean: not evaluated (no positive labels).
+
+The proposal's 0.80 F1 target is not met.
+
+**Confirmed labels and known mismatches.** The team confirmed these labels on 2026-11-30. `anthony_07` and `anthony_08` have similar measured hip depth (-0.71 to -0.33 and -0.63 to -0.20) but opposite depth labels. With the revised valgus feature, measured only in the deep part of the squat, `anthony_08` (about -0.08 to -0.05) is the least outward of our own clips but still negative (not inward). `anthony_06` rep 3 is the deepest repetition in its clip.
 
 **Exploratory AI review.** One AI reviewer judged still frames of each bottom, having already seen some measurements. `anthony_06` rep 2 was marked positive at the project owner's suggestion. Against those labels, depth has test precision, recall, and F1 of 0.875 (8 positives in 104 reps). Nearly all positives come from one person, room, and camera setup. The 0.80 target is therefore not validated; do not report this as ground-truth performance. Lean and valgus could not be evaluated.
 

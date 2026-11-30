@@ -5,3 +5,5 @@ __pycache__/
 signed_consent/
 consent_records/
 sessions/
+# External footage: keep the link in external_sources.csv, not the video
+videos/stranger_*

@@ -31,7 +31,7 @@ def main():
     latencies = []
     pose_frames = 0
     frame_index = 0
-    buffer, counter = [], RepCounter(DEFAULT_REP_TH["down_angle"], DEFAULT_REP_TH["up_angle"])
+    buffer, counter = [], RepCounter(DEFAULT_REP_TH["down_angle"], DEFAULT_REP_TH["up_angle"], args.view)
     feedback_latencies = []
     started = time.perf_counter()
     try:
