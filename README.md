@@ -40,6 +40,9 @@ python review_rep.py anthony_01 1
 python reconcile_labels.py
 python squat_pipeline.py calibrate
 python squat_pipeline.py evaluate
+# Optional, exploratory only (AI-made labels, not ground truth):
+python squat_pipeline.py calibrate labels_ai_review.csv thresholds_ai_review.json
+python squat_pipeline.py evaluate labels_ai_review.csv thresholds_ai_review.json
 python benchmark.py videos\anthony_02.MOV
 python squat_pipeline.py live side
 ```
@@ -56,13 +59,13 @@ complete it after discussion, then rerun the script.
 
 1. MediaPipe extracts shoulders, hips, knees, and ankles.
 2. NumPy calculates knee angle, torso lean, hip depth, and knee-to-ankle ratio.
-3. The repetition counter transitions through standing and squatting states using a hysteresis threshold.
+3. The repetition counter transitions through standing, descent, bottom, and ascent using hysteresis. A squat that starts before full lockout still counts as a new repetition.
 4. Repetition thresholds are selected using `true_reps` from calibration clips only; test-clip counts are never used by the detector.
 5. Two annotators independently label each visible error in the templates.
 6. Disagreements are recorded and must be adjudicated before consensus labels are written.
 7. Calibration chooses form-error thresholds using consensus labels from calibration clips only.
-8. Evaluation measures precision, recall, F1, robustness deltas against fixed baseline conditions, and held-out repetition accuracy.
-9. `benchmark.py` measures recorded-video pose throughput; webcam mode separately shows end-to-end live timing.
+8. Evaluation measures precision, recall, F1, robustness between test clips that differ in only one factor, and held-out repetition accuracy.
+9. `benchmark.py` measures recorded-video throughput and feedback latency; saved webcam sessions record live FPS and latency.
 10. Live sessions store the view, start/end timestamps, duration, repetition count, and per-rep timing and minimum knee angle locally.
 
 ## Labeling protocol
@@ -84,7 +87,7 @@ Annotation codebook:
 - `valgus_err=1`: from the front, one or both knees visibly move inward relative to the hip-to-ankle line during the repetition.
 - Use `0` for an assessable repetition without the error and `NA` if the relevant body landmarks are occluded or the clip is not judgeable.
 
-Calibration stops with an explicit error if a visible error has no positive or no negative examples in the calibration split. Add correctly labeled examples rather than using a default threshold to imply the class was evaluated.
+Calibration skips any error that has no positive or no negative examples in the calibration split, and evaluation then reports it as not evaluated. Add correctly labeled examples rather than using a default threshold to imply the class was evaluated.
 
 ## Participant consent
 
@@ -100,9 +103,10 @@ Before recording or publishing identifiable video:
 
 - `landmarks/`: pose CSVs for each clip
 - `reps_to_label.csv`: detected repetitions and extracted features
-- `annotations/annotator_1.csv` and `annotations/annotator_2.csv`: independent reviewer labels; the current labels match
+- `annotations/annotator_1.csv` and `annotations/annotator_2.csv`: human reviewer labels, including jointly decided entries (see notes column)
 - `annotations/adjudication.csv`: created only when annotators disagree
-- `labels.csv`: consensus labels, created only after completed annotation and adjudication
+- `labels.csv`: consensus labels
+- `labels_ai_review.csv`, `thresholds_ai_review.json`, `evaluation_ai_review.txt`: exploratory AI review, not ground truth
 - `labels_provisional.csv` and `thresholds_provisional.json`: legacy geometry-derived artifacts; do not use for final evaluation
 - `thresholds.json`: calibrated thresholds, created from consensus labels
 - `rep_thresholds.json`: repetition thresholds learned from calibration clips
@@ -115,17 +119,23 @@ Before recording or publishing identifiable video:
 
 ## Validation status
 
-With the current calibration split, held-out repetition counting is exact on 13 of 14 test clips, with a mean absolute error of 0.07 repetitions per clip. `anthony_06` was intentionally recorded as a form-error example and its true repetition count remains 8. The detector counts 7, so this is still a one-repetition undercount, not an intentional exception to the counting metric. Test counts are not used during threshold selection.
+**Repetition counting.** Counts are exact on all 20 clips (14 of 14 test clips). Thresholds are selected on calibration clips only. The partial-lockout rule was added after inspecting a missed repetition in the test clip `anthony_06`, so the test result is not fully blind; before that change it was 13 of 14.
 
-Two annotators independently reviewed all 148 detected repetitions, and their labels matched. The sole positive form-error label is insufficient depth on `anthony_06` rep 2; all other assessable labels are negative. Cohen's kappa is 1.00 for depth and undefined for lean and valgus because those labels contain only one class.
+**Human labels.** Labels cover all 149 repetitions. On 2026-11-30 the team jointly reported: depth error on `anthony_06` reps 2 and 3, depth error on `anthony_07`, and valgus error on `anthony_08`; the clip-level reports were applied to every repetition in the clip. `anthony_06` rep 2 lean was not mentioned and was entered as no error. The same joint decision was entered in both annotator files, so agreement and kappa of 1.00 do not measure independent agreement.
 
-The calibration split has no positive examples for depth, lean, or valgus, so form-error thresholds cannot be calibrated and valid held-out F1 scores are unavailable. `evaluate` still reports repetition-count results and explicitly skips form-error F1 and robustness metrics while calibrated thresholds are missing. Add independently labeled positive examples to the calibration split and ensure the test split includes both positive and negative examples for each error being evaluated. Do not move the held-out `anthony_06` example into calibration. Earlier 1.00 depth and lean F1 values came from geometry-derived provisional labels that reused the detector's features and must not be reported as independently validated performance.
+**Form errors (official labels).** Output is in `evaluation_results.txt`. Depth calibrates at `max_hip_depth <= -0.252`, but test precision, recall, and F1 are 0.00: both positives are missed and 10 repetitions are flagged, 7 of them in `anthony_08`. Valgus is not calibrated because its positives are only in the test clip `anthony_08`, and lean has no positives. The proposal's 0.80 F1 target is not met.
 
-`benchmark.py` reports local recorded-video throughput, not webcam-to-feedback latency. Run the webcam demo on the target laptop to capture actual live FPS and latency. Participant consent must be obtained and documented before submission or sharing of identifiable recordings; the signed records must stay outside Git.
+**Confirmed labels and known mismatches.** The team confirmed these labels on 2026-11-30. `anthony_07` and `anthony_08` have similar measured hip depth (-0.71 to -0.33 and -0.63 to -0.20) but opposite depth labels, and the knees in `anthony_08` measure outward (valgus deviation -0.18 to -0.15), as in every clip labeled without valgus. `anthony_06` rep 3 is the deepest repetition in its clip.
 
-The current recorded-clip benchmark on this workstation processed 600 frames at 29.30 FPS (mean frame latency 33.84 ms, p95 34.47 ms) from a 29.57 FPS source. This is close to, but below, the source rate and excludes webcam/display overhead; the proposal's real-time webcam criterion is not yet demonstrated.
+**Exploratory AI review.** One AI reviewer judged still frames of each bottom, having already seen some measurements. `anthony_06` rep 2 was marked positive at the project owner's suggestion. Against those labels, depth has test precision, recall, and F1 of 0.875 (8 positives in 104 reps). Nearly all positives come from one person, room, and camera setup. The 0.80 target is therefore not validated; do not report this as ground-truth performance. Lean and valgus could not be evaluated.
+
+**Robustness.** The current test clips isolate lighting, speed, and person in a few matched comparisons. Camera angle is not isolated because every 45-degree clip is dim.
+
+**Real time.** See `benchmark_results.json` for the latest recorded-video run, which includes high-resolution decoding and depends on laptop power mode. Run a webcam session while plugged in to demonstrate live FPS and latency.
+
+Torso lean is not a rounded-back measurement: MediaPipe Pose has no spine landmarks.
 
 Only two participants are currently represented, and the metadata does not encode distinct body-shape groups. It is not enough to substantiate body-shape robustness.
-The evaluation's camera, lighting, speed, and person subgroup comparisons are descriptive; the current clips do not fully balance or isolate every factor, so they do not prove causal robustness.
+The matched comparisons are small and descriptive, so they do not prove causal robustness.
 
-The `videos/` recordings are currently tracked in the repository. Confirm that every participant explicitly agreed to this storage and any planned sharing before pushing or submitting the repository. If that permission is absent, do not distribute the videos; retain them locally with consent and submit only permitted de-identified data.
+The `videos/` recordings are currently tracked in the repository. The team reported on 2026-11-30 that participant consent was obtained. Signed records were not reviewed here and must stay outside Git. Confirm that every participant explicitly agreed to this storage and any planned sharing before pushing or submitting the repository. If that permission is absent, do not distribute the videos; retain them locally with consent and submit only permitted de-identified data.

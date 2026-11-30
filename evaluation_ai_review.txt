@@ -1,0 +1,35 @@
+EXPLORATORY: using labels_ai_review.csv, not the two-annotator consensus labels.
+
+Test rep counting: mean abs error 0.00 reps/clip, exact on 100% of clips
+Intentional form-error test clips (rep counts still evaluated normally): anthony_06
+
+== Overall test set ==
+    error  precision  recall    f1  positives  false_alarms  reps
+depth_err      0.875   0.875 0.875          8             1   104
+valgus_err: not evaluated (no calibrated threshold).
+lean_err: not evaluated (no calibrated threshold).
+
+== Robustness: matched test clips, one factor changed ==
+camera_angle: no matched test clips isolate this factor.
+lighting (fixed: person=anthony, view=front, camera_angle=front_0, speed=fast)
+  bright [baseline]: rep-count MAE=0.00, depth_err F1=n/a, false alarms=1/7
+  dim: rep-count MAE=0.00, depth_err F1=1.00 (7/7 positive)
+speed (fixed: person=anthony, view=front, camera_angle=front_0, lighting=bright)
+  fast: rep-count MAE=0.00, depth_err F1=n/a, false alarms=1/7
+  normal [baseline]: rep-count MAE=0.00, depth_err F1=n/a, false alarms=0/7
+speed (fixed: person=anthony, view=side, camera_angle=side_90, lighting=bright)
+  normal [baseline]: rep-count MAE=0.00, depth_err F1=0.00 (1/8 positive)
+  slow: rep-count MAE=0.00, depth_err F1=n/a, false alarms=0/8
+speed (fixed: person=kwon, view=front, camera_angle=front_0, lighting=bright)
+  fast: rep-count MAE=0.00, depth_err F1=n/a, false alarms=0/7
+  normal [baseline]: rep-count MAE=0.00, depth_err F1=n/a, false alarms=0/23
+person (fixed: view=front, camera_angle=front_0, lighting=bright, speed=fast)
+  anthony [baseline]: rep-count MAE=0.00, depth_err F1=n/a, false alarms=1/7
+  kwon: rep-count MAE=0.00, depth_err F1=n/a, false alarms=0/7
+person (fixed: view=front, camera_angle=front_0, lighting=bright, speed=normal)
+  anthony [baseline]: rep-count MAE=0.00, depth_err F1=n/a, false alarms=0/7
+  kwon: rep-count MAE=0.00, depth_err F1=n/a, false alarms=0/23
+person (fixed: view=side, camera_angle=side_90, lighting=bright, speed=normal)
+  anthony [baseline]: rep-count MAE=0.00, depth_err F1=0.00 (1/8 positive)
+  kwon: rep-count MAE=0.00, depth_err F1=n/a, false alarms=0/23
+Conditions with few reps are noisy; person is not a body-shape measurement.

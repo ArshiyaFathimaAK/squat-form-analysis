@@ -41,16 +41,23 @@ def main():
     fps = cap.get(cv2.CAP_PROP_FPS) or 30.0
     start = max(0.0, bottom - args.window)
     end = bottom + args.window
-    cap.set(cv2.CAP_PROP_POS_MSEC, start * 1000)
+    start_frame, end_frame = round(start * fps), round(end * fps)
     print(f"Reviewing {args.clip} rep {args.rep}, bottom={bottom:.2f}s. Press q to close.")
+    frame_index = 0
     try:
-        while cap.get(cv2.CAP_PROP_POS_MSEC) / 1000.0 <= end:
-            ok, frame = cap.read()
-            if not ok:
+        # Decode in order: seeking drifts on these phone videos and would show a
+        # different moment than the extracted landmarks.
+        while frame_index <= end_frame:
+            if not cap.grab():
                 break
-            cv2.imshow(f"{args.clip} rep {args.rep}", frame)
-            if cv2.waitKey(max(1, int(1000 / fps))) & 0xFF == ord("q"):
-                break
+            if frame_index >= start_frame:
+                ok, frame = cap.retrieve()
+                if not ok:
+                    break
+                cv2.imshow(f"{args.clip} rep {args.rep}", frame)
+                if cv2.waitKey(max(1, int(1000 / fps))) & 0xFF == ord("q"):
+                    break
+            frame_index += 1
     finally:
         cap.release()
         cv2.destroyAllWindows()

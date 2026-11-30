@@ -37,27 +37,28 @@ anthony_05,6,side,16.14,0,0,,
 anthony_05,7,side,19.37,0,0,,
 anthony_05,8,side,23.35,0,0,,
 anthony_06,1,side,1.38,0,0,,
-anthony_06,2,side,4.6,1,0,,
-anthony_06,3,side,6.25,0,0,,
-anthony_06,4,side,7.86,0,0,,
-anthony_06,5,side,9.4,0,0,,
-anthony_06,6,side,11.05,0,0,,
-anthony_06,7,side,12.83,0,0,,
-anthony_07,1,front,1.15,0,,0,
-anthony_07,2,front,3.81,0,,0,
-anthony_07,3,front,6.7,0,,0,
-anthony_07,4,front,9.3,0,,0,
-anthony_07,5,front,12.03,0,,0,
-anthony_07,6,front,14.62,0,,0,
-anthony_07,7,front,17.48,0,,0,
-anthony_08,1,front,1.35,0,,0,
-anthony_08,2,front,4.42,0,,0,
-anthony_08,3,front,6.94,0,,0,
-anthony_08,4,front,9.54,0,,0,
-anthony_08,5,front,12.37,0,,0,
-anthony_08,6,front,15.37,0,,0,
-anthony_08,7,front,18.64,0,,0,
-anthony_08,8,front,21.91,0,,0,
+anthony_06,2,side,2.96,1,0,,"entered from jointly reported team decision 2026-11-30; lean not mentioned, taken as no error"
+anthony_06,3,side,4.6,1,0,,entered from jointly reported team decision 2026-11-30
+anthony_06,4,side,6.25,0,0,,
+anthony_06,5,side,7.86,0,0,,
+anthony_06,6,side,9.4,0,0,,
+anthony_06,7,side,11.05,0,0,,
+anthony_06,8,side,12.83,0,0,,
+anthony_07,1,front,1.15,1,,0,entered from jointly reported team decision 2026-11-30
+anthony_07,2,front,3.81,1,,0,entered from jointly reported team decision 2026-11-30
+anthony_07,3,front,6.7,1,,0,entered from jointly reported team decision 2026-11-30
+anthony_07,4,front,9.3,1,,0,entered from jointly reported team decision 2026-11-30
+anthony_07,5,front,12.03,1,,0,entered from jointly reported team decision 2026-11-30
+anthony_07,6,front,14.62,1,,0,entered from jointly reported team decision 2026-11-30
+anthony_07,7,front,17.48,1,,0,entered from jointly reported team decision 2026-11-30
+anthony_08,1,front,1.35,0,,1,entered from jointly reported team decision 2026-11-30
+anthony_08,2,front,4.42,0,,1,entered from jointly reported team decision 2026-11-30
+anthony_08,3,front,6.94,0,,1,entered from jointly reported team decision 2026-11-30
+anthony_08,4,front,9.54,0,,1,entered from jointly reported team decision 2026-11-30
+anthony_08,5,front,12.37,0,,1,entered from jointly reported team decision 2026-11-30
+anthony_08,6,front,15.37,0,,1,entered from jointly reported team decision 2026-11-30
+anthony_08,7,front,18.64,0,,1,entered from jointly reported team decision 2026-11-30
+anthony_08,8,front,21.91,0,,1,entered from jointly reported team decision 2026-11-30
 anthony_09,1,side,2.58,0,0,,
 anthony_09,2,side,5.79,0,0,,
 anthony_09,3,side,8.96,0,0,,

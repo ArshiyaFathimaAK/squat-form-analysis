@@ -47,7 +47,7 @@ class SessionRecorder:
             "min_knee_angle": round(float(min_knee_angle), 2),
         })
 
-    def stop(self):
+    def stop(self, performance=None):
         if not self.is_active:
             raise RuntimeError("There is no active session to stop.")
 
@@ -57,6 +57,8 @@ class SessionRecorder:
             time.monotonic() - self._started_monotonic, 3
         )
         self.active_session["rep_count"] = len(self.active_session["reps"])
+        if performance is not None:
+            self.active_session["performance"] = performance
         self.pending_session = self.active_session
         self.active_session = None
         self._started_monotonic = None

@@ -6,9 +6,11 @@
   "inference_max_dimension": 640,
   "pose_found_frames": 600,
   "source_fps": 29.57,
-  "processing_fps": 29.3,
-  "mean_frame_latency_ms": 33.84,
-  "p95_frame_latency_ms": 34.47,
-  "real_time_factor": 0.991,
-  "measurement": "recorded-video decode plus pose inference; not webcam-to-feedback latency"
+  "processing_fps": 30.45,
+  "mean_frame_latency_ms": 32.43,
+  "p95_frame_latency_ms": 32.24,
+  "mean_feedback_latency_ms": 14.04,
+  "p95_feedback_latency_ms": 14.62,
+  "real_time_factor": 1.03,
+  "measurement": "recorded-video decode, pose, features, rep counter and rules; feedback latency excludes decode; no webcam or display"
 }
