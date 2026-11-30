@@ -303,6 +303,11 @@ def cmd_reps():
             print(f"{clip}: empty landmarks file, skipped")
             continue
         df = pd.read_csv(path)
+        if clip in metadata.index and {"trim_start_s", "trim_end_s"}.issubset(metadata.columns):
+            # Optional: ignore setup footage before and after the exercise.
+            lo, hi = metadata.loc[clip, "trim_start_s"], metadata.loc[clip, "trim_end_s"]
+            lo, hi = (-np.inf if pd.isna(lo) else lo), (np.inf if pd.isna(hi) else hi)
+            df = df[(df["t"] >= lo) & (df["t"] <= hi)].reset_index(drop=True)
         if not df.empty:
             data[clip] = (df, frame_features(df))
 
@@ -368,6 +373,10 @@ def load_labeled(path="labels.csv"):
         sys.exit(f"{path} must include clip, rep, depth_err, valgus_err, and lean_err.")
     if os.path.exists("reps_to_label.csv"):
         current = pd.read_csv("reps_to_label.csv")
+        unlabeled = sorted(set(current["clip"]) - set(reps["clip"]))
+        if unlabeled:
+            print("Clips without labels are not scored: " + ", ".join(unlabeled))
+        current = current[~current["clip"].isin(unlabeled)]
         if set(zip(current["clip"], current["rep"])) != set(zip(reps["clip"], reps["rep"])):
             sys.exit(f"{path} does not match the repetitions in reps_to_label.csv. "
                      "Update the annotations and run reconcile_labels.py again.")

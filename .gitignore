@@ -5,3 +5,5 @@ __pycache__/
 signed_consent/
 consent_records/
 sessions/
+# Kept out of Git at the participant's request
+videos/arshiya_*

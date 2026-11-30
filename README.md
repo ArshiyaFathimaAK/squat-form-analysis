@@ -24,7 +24,8 @@ Put videos in `videos/`. `clips.csv` contains one row per clip:
 - `speed`: `slow`, `normal`, or `fast`
 - `true_reps`
 - `split`: `calib` or `test`
-- `source`: `own` or `external`
+- `source`: `own`, `external` (YouTube), or `ai_generated`
+- `trim_start_s`, `trim_end_s`: optional, seconds of the clip to use
 - `intentional_form_error`: `1` for a clip intentionally demonstrating a form error; this does not change its repetition-count ground truth or encode a specific error label
 
 Splits are assigned by clip, never by repetition.
@@ -120,23 +121,33 @@ Before recording or publishing identifiable video:
 
 ## Validation status
 
-**Repetition counting.** Counts are exact on all 21 clips (14 of 14 test clips). Front-view counting uses hip drop because the 2D knee angle stays nearly straight when knees cave in. Thresholds are selected on calibration clips only. The partial-lockout rule was added after inspecting a missed repetition in the test clip `anthony_06`, so the test result is not fully blind; before that change it was 13 of 14.
+**Repetition counting.** Counts are exact on 29 of 31 clips (18 of 19 test clips). `stranger_05` is counted as 5 instead of 6 and `arshiya_03_depth` as 6 instead of 5 (feet are out of frame). Counts for the AI and `arshiya` clips were entered by an AI assistant and need a human check. Front-view counting uses hip drop because the 2D knee angle stays nearly straight when knees cave in. Thresholds are selected on calibration clips only. The partial-lockout rule was added after inspecting a missed repetition in the test clip `anthony_06`, so the test result is not fully blind; before that change it was 13 of 14.
 
-**Human labels.** Labels cover all 152 repetitions. On 2026-11-30 the team jointly reported: depth error on `anthony_06` reps 2 and 3, depth error on `anthony_07`, and valgus error on `anthony_08`; the clip-level reports were applied to every repetition in the clip. `anthony_06` rep 2 lean was not mentioned and was entered as no error. The same joint decision was entered in both annotator files, so agreement and kappa of 1.00 do not measure independent agreement.
+**Human labels.** Labels cover 182 repetitions; the 22 AI-clip repetitions are unlabeled. On 2026-11-30 the team jointly reported: depth error on `anthony_06` reps 2 and 3, depth error on `anthony_07`, and valgus error on `anthony_08`; the clip-level reports were applied to every repetition in the clip. `anthony_06` rep 2 lean was not mentioned and was entered as no error. The same joint decision was entered in both annotator files, so agreement and kappa of 1.00 do not measure independent agreement.
 
-**External clip.** `stranger_01` is marked `external` in `clips.csv` and in the calibration split. It is a YouTube video, not our own recording; complete `external_sources.csv` with the URL, creator, and license, and disclose it in the report. The team reported valgus error on all 3 repetitions; depth was not reported and is recorded as `NA`.
+**External clip.** `stranger_01` is marked `external` in `clips.csv` and in the calibration split. It is a YouTube video, not our own recording; from the MOVE Athletic channel (name as reported); the URL and license still need to be added to `external_sources.csv`, and it must be disclosed in the report. The project owner reports that the instructor verbally allowed YouTube and AI clips. The team reported valgus error on all 3 repetitions; depth was not reported and is recorded as `NA`.
 
-**Form errors (official labels).** Output is in `evaluation_results.txt`.
+**AI-generated clips.** `stranger_02` to `stranger_05` were created with Google Generative AI (stated in their embedded C2PA records) and show no real participants. They are included at the project owner's decision and marked `ai_generated`. `stranger_04` is an exact copy of `stranger_03`, so both are in calibration and it adds no independent evidence. Splits were set before labeling, but after the clips had been inspected with the detector. Calibration uses `stranger_03` and `stranger_04`, so repetition and form thresholds are influenced by generated footage; `evaluate` also reports scores by source. Results on these clips do not show performance on real people.
 
-- Depth: threshold `max_hip_depth <= -0.252`; test precision, recall, and F1 are 0.00 (both positives missed, 10 false alarms).
-- Valgus: threshold `max_valgus_deviation >= -0.048`, calibrated on only 3 positive repetitions, all from the external clip. Test precision 1.00, recall 0.125, F1 0.222 (1 of 8 positives found, no false alarms). All 8 test positives are in `anthony_08`, so baseline-setup valgus F1 is undefined.
-- Lean: not evaluated (no positive labels).
+**Error clips filmed by the team.** `anthony_caving` (test), `anthony_shallow` (test), and `anthony_leaning` (calibration) have 10 repetitions each. The team reported valgus, depth, and lean errors respectively on all repetitions. Columns that were not reported are `NA` (see the notes column). Splits were chosen after running the detector on the clips. The team confirmed normal speed.
 
-The proposal's 0.80 F1 target is not met.
+**Form errors.** Output is in `evaluation_results.txt` (182 labeled repetitions; the AI clips are unlabeled and not scored).
+
+| Error | Baseline-setup F1 | All-test-clips F1 | Note |
+|---|---|---|---|
+| Valgus | 1.00 (10 positives) | 0.76 (18 positives) | 7 of 8 `anthony_08` positives missed; all calibration positives are from the external clip |
+| Depth | 0.91 (12 positives) | 0.63 (12 positives) | Provisional, see below |
+| Lean | undefined | undefined | No positive lean labels in test |
+
+Depth depends on the missing `anthony_caving` depth labels, where the detector flags all 10 repetitions: baseline F1 is 0.63 (all clips 0.49) if those repetitions, the `anthony_leaning` depth labels, and the `anthony_shallow` lean labels are no error, and 0.95 (all clips 0.77) if the caving repetitions are depth errors. Every positive in the baseline test set comes from one participant.
+
+**Interim runs (planned labels, not reviewed by two people).** `*_interim*` files add the three `arshiya` clips using the error each was filmed for; `*_with_ai*` files also add the AI clips (02 valgus, 03/04 depth, 05 lean). Other columns are `NA`. Interim lean F1 is 1.00 over all test clips (5 positives, 1 clip); there is no baseline lean F1 because that clip is dim. With AI clips, overall lean F1 is 0.67 and valgus 0.65. Clips 02 and 05 do not appear to show the planned error. Do not report AI-clip results as performance on real people.
+
+**`arshiya` clips.** Own webcam recordings (`arshiya_01_lean` test; `arshiya_02_valgus`, `arshiya_03_depth` calibration), trimmed to the exercise with `trim_start_s`/`trim_end_s`, and kept out of Git. They are entered as dim because their measured brightness (88-131) is below every other clip checked; exposure also changes during the valgus clip. Feet are mostly out of frame, so ankle-based values (knee angle) are unreliable.
 
 **Confirmed labels and known mismatches.** The team confirmed these labels on 2026-11-30. `anthony_07` and `anthony_08` have similar measured hip depth (-0.71 to -0.33 and -0.63 to -0.20) but opposite depth labels. With the revised valgus feature, measured only in the deep part of the squat, `anthony_08` (about -0.08 to -0.05) is the least outward of our own clips but still negative (not inward). `anthony_06` rep 3 is the deepest repetition in its clip.
 
-**Exploratory AI review.** One AI reviewer judged still frames of each bottom, having already seen some measurements. `anthony_06` rep 2 was marked positive at the project owner's suggestion. Against those labels, depth has test precision, recall, and F1 of 0.875 (8 positives in 104 reps). Nearly all positives come from one person, room, and camera setup. The 0.80 target is therefore not validated; do not report this as ground-truth performance. Lean and valgus could not be evaluated.
+**Exploratory AI review (outdated, 149 repetitions only).** One AI reviewer judged still frames of each bottom, having already seen some measurements. `anthony_06` rep 2 was marked positive at the project owner's suggestion. Against those labels, depth has test precision, recall, and F1 of 0.875 (8 positives in 104 reps). Nearly all positives come from one person, room, and camera setup. The 0.80 target is therefore not validated; do not report this as ground-truth performance. Lean and valgus could not be evaluated.
 
 **Robustness.** The current test clips isolate lighting, speed, and person in a few matched comparisons. Camera angle is not isolated because every 45-degree clip is dim.
 

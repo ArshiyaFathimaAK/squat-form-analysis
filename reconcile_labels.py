@@ -70,6 +70,17 @@ def main():
     if keys_1 != keys_2:
         fail("Annotators must label the same clip/rep rows.")
 
+    # Clips that neither annotator has started are left out instead of guessed.
+    blank_1 = annotator_1.groupby("clip")[[f"{label}_1" for label in LABELS]].agg("".join).agg("".join, axis=1)
+    blank_2 = annotator_2.groupby("clip")[[f"{label}_2" for label in LABELS]].agg("".join).agg("".join, axis=1)
+    unlabeled = sorted(clip for clip in blank_1.index if not blank_1[clip] and not blank_2[clip])
+    if unlabeled:
+        print("Not labeled yet, left out of labels.csv: " + ", ".join(unlabeled))
+    annotator_1 = annotator_1[~annotator_1["clip"].isin(unlabeled)]
+    annotator_2 = annotator_2[~annotator_2["clip"].isin(unlabeled)]
+    if annotator_1.empty:
+        fail("No clip has been labeled yet.")
+
     combined = annotator_1.merge(annotator_2, on=KEYS, validate="one_to_one")
     if (combined["view_1"] != combined["view_2"]).any():
         fail("Annotators disagree about the camera view metadata.")
