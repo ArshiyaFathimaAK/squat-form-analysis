@@ -155,10 +155,13 @@ class RepCounter:
         if self.view != "front":
             return feats["knee_angle"]
         self.tallest = max(self.tallest, feats["leg_height"])
-        if self.tallest <= 0:
-            return 180.0
-        ratio = np.clip(feats["leg_height"] / self.tallest, 0, 1)
-        return float(np.degrees(2 * np.arcsin(ratio)))
+        return float(np.degrees(2 * np.arcsin(np.clip(self._leg_ratio(feats), 0, 1))))
+
+    def _leg_ratio(self, feats):
+        """Front view: hip height above the ankles relative to standing (1 = standing)."""
+        if self.view != "front" or self.tallest <= 0:
+            return 1.0
+        return feats["leg_height"] / self.tallest
 
     def update(self, i, feats):
         """feats: dict of current-frame features. Returns finished rep dict or None."""
@@ -184,6 +187,7 @@ class RepCounter:
                 self.peak, self.peak_i = a, i
             c["min_knee_angle"] = min(c["min_knee_angle"], feats["knee_angle"])
             c["max_hip_depth"] = max(c["max_hip_depth"], feats["hip_depth"])
+            c["min_leg_ratio"] = min(c["min_leg_ratio"], self._leg_ratio(feats))
             c["max_torso_lean"] = max(c["max_torso_lean"], feats["torso_lean"])
             if self.view != "front" or a < self.DEEP:
                 c["max_valgus_deviation"] = (max(c["max_valgus_deviation"], valgus)
@@ -198,6 +202,7 @@ class RepCounter:
     def _start_rep(self, i, feats):
         self.cur = {"start": i, "bottom": i, "min_knee_angle": feats["knee_angle"],
                     "max_hip_depth": feats["hip_depth"],
+                    "min_leg_ratio": self._leg_ratio(feats),
                     "max_torso_lean": feats["torso_lean"],
                     "max_valgus_deviation": feats["valgus_deviation"]}
         self.lowest = self.peak = self.angle
@@ -219,14 +224,38 @@ def exceeds(value, threshold, op):
     return value >= threshold if op == ">" else value <= threshold
 
 
+def rule_for(err, view):
+    """Return (threshold key, feature, direction) for an error seen from a view."""
+    if err == "depth_err" and view == "front":
+        return ("depth_err_front", *FRONT_DEPTH)
+    return (err, *FEATURE_FOR[err])
+
+
+def rules():
+    """All distinct rules as (error, threshold key, feature, direction, views)."""
+    out = []
+    for err, views in VIEW_FOR.items():
+        by_key = {}
+        for view in views:
+            by_key.setdefault(rule_for(err, view), []).append(view)
+        out += [(err, *rule, tuple(v)) for rule, v in by_key.items()]
+    return out
+
+
 def predict(rep, th, view):
     """Rule-based errors. Only predicts errors visible from this view that have a threshold."""
-    return {err: int(exceeds(rep[feat], th[err], op))
-            for err, (feat, op) in FEATURE_FOR.items()
-            if view in VIEW_FOR[err] and err in th}
+    out = {}
+    for err, views in VIEW_FOR.items():
+        if view in views:
+            key, feat, op = rule_for(err, view)
+            if key in th:
+                out[err] = int(exceeds(rep[feat], th[key], op))
+    return out
 
 
-# Depth follows the annotation codebook (hip height relative to the knee).
+# From the front, hip-to-knee height is foreshortened (and looks shallow when the knees
+# cave in), so front-view depth uses how far the hips dropped relative to standing.
+FRONT_DEPTH = ("min_leg_ratio", ">")
 FEATURE_FOR = {"depth_err": ("max_hip_depth", "<"), "lean_err": ("max_torso_lean", ">"),
                "valgus_err": ("max_valgus_deviation", ">")}
 ROBUSTNESS_BASELINES = {
@@ -237,7 +266,7 @@ ROBUSTNESS_BASELINES = {
 }
 # Uncalibrated fallbacks for the live demo only; never used for reported scores.
 # Depth and lean sit just outside the range of clearly acceptable calibration reps.
-DEFAULT_TH = {"depth_err": -0.30, "lean_err": 60.0, "valgus_err": 0.05}
+DEFAULT_TH = {"depth_err": -0.30, "depth_err_front": 0.50, "lean_err": 60.0, "valgus_err": 0.05}
 DEFAULT_REP_TH = {"down_angle": 140.0, "up_angle": 160.0}
 
 
@@ -399,30 +428,35 @@ def load_labeled(path="labels.csv"):
     return merged
 
 
+def fit_threshold(sub, err, feat, op):
+    """Best (F1, recall, threshold), or None if the feature has a single value."""
+    best = None
+    values = np.unique(sub[feat])
+    # Midpoints between neighboring values leave a margin on both sides.
+    for t in (values[:-1] + values[1:]) / 2:
+        _, r, f, _ = prf(sub[err], exceeds(sub[feat], t, op).astype(int))
+        if best is None or (f, r) > best[:2]:  # max F1, tie-break on recall
+            best = (f, r, float(t))
+    return best
+
+
 def cmd_calibrate(labels="labels.csv", out="thresholds.json"):
     d = load_labeled(labels); cal = d[d.split == "calib"]
     th = {}
-    for err, (feat, op) in FEATURE_FOR.items():
-        sub = cal[cal.view.isin(VIEW_FOR[err])].dropna(subset=[err])
+    for err, key, feat, op, views in rules():
+        sub = cal[cal.view.isin(views)].dropna(subset=[err])
         classes = {int(v) for v in sub[err].unique()}
         if classes != {0, 1}:
-            print(f"{err}: NOT calibrated. Calibration labels contain only {sorted(classes)}; "
+            print(f"{key}: NOT calibrated. Calibration labels contain only {sorted(classes)}; "
                   "both correct and error examples are needed. Add independently labeled "
                   "examples; do not move held-out test examples into calibration.")
             continue
-        best = None
-        values = np.unique(sub[feat])
-        # Midpoints between neighboring values leave a margin on both sides.
-        for t in (values[:-1] + values[1:]) / 2:
-            yhat = exceeds(sub[feat], t, op).astype(int)
-            p, r, f, _ = prf(sub[err], yhat)
-            if best is None or (f, r) > best[:2]:  # max F1, tie-break on recall
-                best = (f, r, float(t))
+        best = fit_threshold(sub, err, feat, op)
         if best is None:
-            print(f"{err}: NOT calibrated. {feat} has a single value.")
+            print(f"{key}: NOT calibrated. {feat} has a single value.")
             continue
-        th[err] = best[2]
-        print(f"{err}: threshold {feat} {op}= {best[2]:.3f}  (calib F1={best[0]:.2f}, R={best[1]:.2f})")
+        th[key] = best[2]
+        print(f"{key}: threshold {feat} {op}= {best[2]:.3f}  (calib F1={best[0]:.2f}, R={best[1]:.2f})")
     if not th:
         sys.exit("No form-error threshold could be calibrated.")
     with open(out, "w") as f:
@@ -433,9 +467,10 @@ def cmd_calibrate(labels="labels.csv", out="thresholds.json"):
 def scores(d, th):
     rows = []
     for err in ERRORS:
-        if err not in th:
+        views = [v for v in VIEW_FOR[err] if rule_for(err, v)[0] in th]
+        if not views:
             continue
-        sub = d[d.view.isin(VIEW_FOR[err])].dropna(subset=[err])
+        sub = d[d.view.isin(views)].dropna(subset=[err])
         if sub.empty:
             continue
         yhat = [predict(r, th, r["view"])[err] for _, r in sub.iterrows()]
@@ -543,13 +578,46 @@ def cmd_evaluate(labels="labels.csv", thresholds="thresholds.json"):
         for source, group in test.groupby("source"):
             print_scores(f"Source: {source} clips", group, th)
     for err in ERRORS:
-        if err not in th:
+        if not any(rule_for(err, v)[0] in th for v in VIEW_FOR[err]):
             print(f"{err}: not evaluated (no calibrated threshold).")
             continue
         values = set(test[test.view.isin(VIEW_FOR[err])][err].dropna().unique())
         if values != {0, 1}:
             print(f"Warning: test labels for {err} do not include both classes; its F1 is not conclusive.")
     print_robustness(test, cnt, th)
+
+
+def cmd_crossval(labels="labels.csv"):
+    """Score every clip with thresholds fitted on the other clips (then other people)."""
+    d = load_labeled(labels)
+    for unit in ("clip", "person"):
+        print(f"\n== Leave one {unit} out (AI-generated clips excluded) ==")
+        data = d[d["source"] != "ai_generated"] if "source" in d else d
+        for err in ERRORS:
+            parts = []
+            for err_, key, feat, op, views in rules():
+                if err_ != err:
+                    continue
+                x = data[data.view.isin(views)].dropna(subset=[err]).copy()
+                x["pred"] = np.nan
+                for u in x[unit].unique():
+                    train = x[x[unit] != u]
+                    if {int(v) for v in train[err].unique()} != {0, 1}:
+                        print(f"  {key}: {unit} {u} cannot be scored (training data has one class)")
+                        continue
+                    t = fit_threshold(train, err, feat, op)[2]
+                    held = x[unit] == u
+                    x.loc[held, "pred"] = exceeds(x.loc[held, feat], t, op).astype(int)
+                parts.append(x.dropna(subset=["pred"]))
+            z = pd.concat(parts)
+            base = z
+            for factor, allowed in BASELINE_SETUP.items():
+                if factor in base:
+                    base = base[base[factor].isin(allowed)]
+            for name, q in (("baseline", base), ("all clips", z)):
+                p, r, f, n = prf(q[err].astype(int), q["pred"].astype(int))
+                score = f"P={p:.2f} R={r:.2f} F1={f:.2f}" if n else "F1=n/a"
+                print(f"  {err:10s} {name:9s}: {score}  ({n} errors in {len(q)} reps)")
 
 
 CUES = {"depth_err": "GO DEEPER", "lean_err": "CHEST UP", "valgus_err": "KNEES OUT"}
@@ -579,7 +647,7 @@ def cmd_live(view="side", src=0):
         sys.exit("View must be 'side' or 'front'.")
     calibrated = json.load(open("thresholds.json")) if os.path.exists("thresholds.json") else {}
     th = {**DEFAULT_TH, **calibrated}
-    uncalibrated = [e for e in ERRORS if view in VIEW_FOR[e] and e not in calibrated]
+    uncalibrated = [e for e in ERRORS if view in VIEW_FOR[e] and rule_for(e, view)[0] not in calibrated]
     rep_th = json.load(open("rep_thresholds.json")) if os.path.exists("rep_thresholds.json") else DEFAULT_REP_TH
     mp, lm = make_landmarker()
     cap = cv2.VideoCapture(int(src) if str(src).isdigit() else src)
@@ -752,5 +820,6 @@ if __name__ == "__main__":
     elif cmd == "reps": cmd_reps()
     elif cmd == "calibrate": cmd_calibrate(*sys.argv[2:4])
     elif cmd == "evaluate": cmd_evaluate(*sys.argv[2:4])
+    elif cmd == "crossval": cmd_crossval(*sys.argv[2:3])
     elif cmd == "live": cmd_live(*(sys.argv[2:4]))
     else: print(__doc__)

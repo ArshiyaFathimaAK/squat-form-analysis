@@ -91,6 +91,7 @@ class RepCountingTests(unittest.TestCase):
         reps = count_reps(features, 130, 140, view="front")
         self.assertEqual([r["bottom"] for r in reps], [4, 10])
         self.assertAlmostEqual(reps[0]["max_valgus_deviation"], 0.04)
+        self.assertAlmostEqual(reps[0]["min_leg_ratio"], 0.45)
         self.assertAlmostEqual(reps[1]["max_valgus_deviation"], -0.1)
         self.assertEqual(len(count_reps(features, 130, 140)), 0)
 
@@ -115,11 +116,13 @@ class FormRuleTests(unittest.TestCase):
                 self.assertAlmostEqual(live[key], value)
 
     def test_thresholds_are_inclusive_and_view_specific(self):
-        th = {"depth_err": -0.3, "lean_err": 50.0, "valgus_err": 0.1}
-        rep = {"max_hip_depth": -0.3, "max_torso_lean": 50.0, "max_valgus_deviation": 0.1}
+        th = {"depth_err": -0.3, "depth_err_front": 0.5, "lean_err": 50.0, "valgus_err": 0.1}
+        rep = {"max_hip_depth": -0.3, "min_leg_ratio": 0.5, "max_torso_lean": 50.0,
+               "max_valgus_deviation": 0.1}
         self.assertEqual(predict(rep, th, "side"), {"depth_err": 1, "lean_err": 1})
         self.assertEqual(predict(rep, th, "front"), {"depth_err": 1, "valgus_err": 1})
         self.assertEqual(predict(rep, {"depth_err": -0.31}, "side"), {"depth_err": 0})
+        self.assertEqual(predict(rep, {"depth_err": -0.3}, "front"), {})
 
     def test_scores_without_positives_are_undefined(self):
         d = pd.DataFrame([{"view": "side", "depth_err": 0, "max_hip_depth": -0.5}])

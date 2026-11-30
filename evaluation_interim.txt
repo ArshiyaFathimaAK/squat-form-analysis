@@ -1,50 +1,53 @@
 EXPLORATORY: using labels_interim.csv, not the two-annotator consensus labels.
 
 Test rep counting: mean abs error 0.05 reps/clip, exact on 95% of clips
-Intentional form-error test clips (rep counts still evaluated normally): anthony_06, stranger_02, stranger_05, anthony_caving, anthony_shallow, arshiya_01_lean
+Intentional form-error test clips (rep counts still evaluated normally): anthony_06, stranger_02, stranger_05, anthony_caving, anthony_shallow, arshiya_01_lean, clara_01_leaning
 Clips without labels are not scored: stranger_02, stranger_03, stranger_04, stranger_05
 
-== Overall test set: 17 test clips ==
+== Overall test set: 18 test clips ==
      error  precision  recall    f1  positives  false_alarms  reps
- depth_err        0.5   0.833 0.625         12            10   115
-valgus_err        1.0   0.611 0.759         18             0    62
-  lean_err        1.0   1.000 1.000          5             0    58
+ depth_err      0.588   0.909 0.714         22            14   130
+valgus_err      1.000   0.611 0.759         18             0    62
+  lean_err      1.000   1.000 1.000         11             0    74
 
 == Baseline setup (bright, normal speed, side_90/front_0): 10 test clips ==
-     error  precision  recall    f1  positives  false_alarms  reps
- depth_err        1.0   0.833 0.909         12             0    71
-valgus_err        1.0   1.000 1.000         10             0    40
-  lean_err        NaN     NaN   NaN          0             0    31
+     error  precision  recall   f1  positives  false_alarms  reps
+ depth_err      0.952   0.909 0.93         22             1    81
+valgus_err      1.000   1.000 1.00         10             0    40
+  lean_err        NaN     NaN  NaN          0             0    41
 
-== Source: own clips: 17 test clips ==
+== Source: own clips: 18 test clips ==
      error  precision  recall    f1  positives  false_alarms  reps
- depth_err        0.5   0.833 0.625         12            10   115
-valgus_err        1.0   0.611 0.759         18             0    62
-  lean_err        1.0   1.000 1.000          5             0    58
+ depth_err      0.588   0.909 0.714         22            14   130
+valgus_err      1.000   0.611 0.759         18             0    62
+  lean_err      1.000   1.000 1.000         11             0    74
 
 == Robustness: matched test clips, one factor changed ==
 camera_angle: no matched test clips isolate this factor.
 lighting (fixed: person=anthony, view=front, camera_angle=front_0, speed=fast)
-  bright [baseline]: rep-count MAE=0.00, depth_err F1=n/a, false alarms=3/7, valgus_err F1=n/a, false alarms=0/7
+  bright [baseline]: rep-count MAE=0.00, depth_err F1=n/a, false alarms=6/7, valgus_err F1=n/a, false alarms=0/7
   dim: rep-count MAE=0.00, depth_err F1=n/a, false alarms=7/8, valgus_err F1=0.22 (8/8 positive)
 speed (fixed: person=anthony, view=front, camera_angle=front_0, lighting=bright)
-  fast: rep-count MAE=0.00, depth_err F1=n/a, false alarms=3/7, valgus_err F1=n/a, false alarms=0/7
-  normal [baseline]: rep-count MAE=0.00, depth_err F1=n/a, false alarms=0/7, valgus_err F1=1.00 (10/17 positive)
+  fast: rep-count MAE=0.00, depth_err F1=n/a, false alarms=6/7, valgus_err F1=n/a, false alarms=0/7
+  normal [baseline]: rep-count MAE=0.00, depth_err F1=0.95 (10/17 positive), valgus_err F1=1.00 (10/17 positive)
 speed (fixed: person=anthony, view=side, camera_angle=side_90, lighting=bright)
-  normal [baseline]: rep-count MAE=0.00, depth_err F1=0.91 (12/18 positive), lean_err F1=n/a, false alarms=0/8
+  normal [baseline]: rep-count MAE=0.00, depth_err F1=0.91 (12/18 positive), lean_err F1=n/a, false alarms=0/18
   slow: rep-count MAE=0.00, depth_err F1=n/a, false alarms=0/8, lean_err F1=n/a, false alarms=0/8
 speed (fixed: person=kwon, view=front, camera_angle=front_0, lighting=bright)
   fast: rep-count MAE=0.00, depth_err F1=n/a, false alarms=0/7, valgus_err F1=n/a, false alarms=0/7
   normal [baseline]: rep-count MAE=0.00, depth_err F1=n/a, false alarms=0/23, valgus_err F1=n/a, false alarms=0/23
 person (fixed: view=front, camera_angle=front_0, lighting=bright, speed=fast)
-  anthony [baseline]: rep-count MAE=0.00, depth_err F1=n/a, false alarms=3/7, valgus_err F1=n/a, false alarms=0/7
+  anthony [baseline]: rep-count MAE=0.00, depth_err F1=n/a, false alarms=6/7, valgus_err F1=n/a, false alarms=0/7
   kwon: rep-count MAE=0.00, depth_err F1=n/a, false alarms=0/7, valgus_err F1=n/a, false alarms=0/7
 person (fixed: view=front, camera_angle=front_0, lighting=bright, speed=normal)
   ai_a: rep-count MAE=0.00
-  anthony [baseline]: rep-count MAE=0.00, depth_err F1=n/a, false alarms=0/7, valgus_err F1=1.00 (10/17 positive)
+  anthony [baseline]: rep-count MAE=0.00, depth_err F1=0.95 (10/17 positive), valgus_err F1=1.00 (10/17 positive)
   kwon: rep-count MAE=0.00, depth_err F1=n/a, false alarms=0/23, valgus_err F1=n/a, false alarms=0/23
 person (fixed: view=side, camera_angle=side_90, lighting=bright, speed=normal)
   ai_c: rep-count MAE=1.00
-  anthony [baseline]: rep-count MAE=0.00, depth_err F1=0.91 (12/18 positive), lean_err F1=n/a, false alarms=0/8
+  anthony [baseline]: rep-count MAE=0.00, depth_err F1=0.91 (12/18 positive), lean_err F1=n/a, false alarms=0/18
   kwon: rep-count MAE=0.00, depth_err F1=n/a, false alarms=0/23, lean_err F1=n/a, false alarms=0/23
+person (fixed: view=side, camera_angle=side_90, lighting=dim, speed=normal)
+  arshiya: rep-count MAE=0.00, depth_err F1=n/a, false alarms=0/5, lean_err F1=1.00 (5/5 positive)
+  clara: rep-count MAE=0.00, lean_err F1=1.00 (6/6 positive)
 Conditions with few reps are noisy; person is not a body-shape measurement.

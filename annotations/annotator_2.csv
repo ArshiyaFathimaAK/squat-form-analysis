@@ -173,49 +173,63 @@ stranger_05,2,side,3.46,,,,
 stranger_05,3,side,4.92,,,,
 stranger_05,4,side,6.42,,,,
 stranger_05,5,side,7.83,,,,
-anthony_caving,1,front,3.46,NA,,1,entered from team report 2026-11-30; NA means not reported
-anthony_caving,2,front,7.86,NA,,1,entered from team report 2026-11-30; NA means not reported
-anthony_caving,3,front,13.03,NA,,1,entered from team report 2026-11-30; NA means not reported
-anthony_caving,4,front,16.9,NA,,1,entered from team report 2026-11-30; NA means not reported
-anthony_caving,5,front,20.86,NA,,1,entered from team report 2026-11-30; NA means not reported
-anthony_caving,6,front,24.92,NA,,1,entered from team report 2026-11-30; NA means not reported
-anthony_caving,7,front,28.25,NA,,1,entered from team report 2026-11-30; NA means not reported
-anthony_caving,8,front,31.74,NA,,1,entered from team report 2026-11-30; NA means not reported
-anthony_caving,9,front,35.24,NA,,1,entered from team report 2026-11-30; NA means not reported
-anthony_caving,10,front,38.83,NA,,1,entered from team report 2026-11-30; NA means not reported
-anthony_leaning,1,side,2.21,NA,1,,entered from team report 2026-11-30; NA means not reported
-anthony_leaning,2,side,6.44,NA,1,,entered from team report 2026-11-30; NA means not reported
-anthony_leaning,3,side,10.1,NA,1,,entered from team report 2026-11-30; NA means not reported
-anthony_leaning,4,side,14.36,NA,1,,entered from team report 2026-11-30; NA means not reported
-anthony_leaning,5,side,18.12,NA,1,,entered from team report 2026-11-30; NA means not reported
-anthony_leaning,6,side,22.25,NA,1,,entered from team report 2026-11-30; NA means not reported
-anthony_leaning,7,side,26.34,NA,1,,entered from team report 2026-11-30; NA means not reported
-anthony_leaning,8,side,30.17,NA,1,,entered from team report 2026-11-30; NA means not reported
-anthony_leaning,9,side,34.13,NA,1,,entered from team report 2026-11-30; NA means not reported
-anthony_leaning,10,side,38.76,NA,1,,entered from team report 2026-11-30; NA means not reported
-anthony_shallow,1,side,1.71,1,NA,,entered from team report 2026-11-30; NA means not reported
-anthony_shallow,2,side,4.49,1,NA,,entered from team report 2026-11-30; NA means not reported
-anthony_shallow,3,side,7.92,1,NA,,entered from team report 2026-11-30; NA means not reported
-anthony_shallow,4,side,11.3,1,NA,,entered from team report 2026-11-30; NA means not reported
-anthony_shallow,5,side,14.86,1,NA,,entered from team report 2026-11-30; NA means not reported
-anthony_shallow,6,side,17.98,1,NA,,entered from team report 2026-11-30; NA means not reported
-anthony_shallow,7,side,21.33,1,NA,,entered from team report 2026-11-30; NA means not reported
-anthony_shallow,8,side,24.25,1,NA,,entered from team report 2026-11-30; NA means not reported
-anthony_shallow,9,side,27.84,1,NA,,entered from team report 2026-11-30; NA means not reported
-anthony_shallow,10,side,31.23,1,NA,,entered from team report 2026-11-30; NA means not reported
-arshiya_01_lean,1,side,15.57,,,,
-arshiya_01_lean,2,side,18.02,,,,
-arshiya_01_lean,3,side,21.73,,,,
-arshiya_01_lean,4,side,25.72,,,,
-arshiya_01_lean,5,side,30.04,,,,
-arshiya_02_valgus,1,front,3.9,,,,
-arshiya_02_valgus,2,front,7.46,,,,
-arshiya_02_valgus,3,front,11.01,,,,
-arshiya_02_valgus,4,front,13.71,,,,
-arshiya_02_valgus,5,front,17.01,,,,
-arshiya_03_depth,1,side,18.58,,,,
-arshiya_03_depth,2,side,21.95,,,,
-arshiya_03_depth,3,side,24.39,,,,
-arshiya_03_depth,4,side,27.12,,,,
-arshiya_03_depth,5,side,27.72,,,,
-arshiya_03_depth,6,side,29.3,,,,
+anthony_caving,1,front,3.46,1,,1,entered from team report 2026-11-30; depth reported after scores for each option had been shown
+anthony_caving,2,front,7.86,1,,1,entered from team report 2026-11-30; depth reported after scores for each option had been shown
+anthony_caving,3,front,13.03,1,,1,entered from team report 2026-11-30; depth reported after scores for each option had been shown
+anthony_caving,4,front,16.9,1,,1,entered from team report 2026-11-30; depth reported after scores for each option had been shown
+anthony_caving,5,front,20.86,1,,1,entered from team report 2026-11-30; depth reported after scores for each option had been shown
+anthony_caving,6,front,24.92,1,,1,entered from team report 2026-11-30; depth reported after scores for each option had been shown
+anthony_caving,7,front,28.25,1,,1,entered from team report 2026-11-30; depth reported after scores for each option had been shown
+anthony_caving,8,front,31.74,1,,1,entered from team report 2026-11-30; depth reported after scores for each option had been shown
+anthony_caving,9,front,35.24,1,,1,entered from team report 2026-11-30; depth reported after scores for each option had been shown
+anthony_caving,10,front,38.83,1,,1,entered from team report 2026-11-30; depth reported after scores for each option had been shown
+anthony_leaning,1,side,2.21,0,1,,entered from team report 2026-11-30
+anthony_leaning,2,side,6.44,0,1,,entered from team report 2026-11-30
+anthony_leaning,3,side,10.1,0,1,,entered from team report 2026-11-30
+anthony_leaning,4,side,14.36,0,1,,entered from team report 2026-11-30
+anthony_leaning,5,side,18.12,0,1,,entered from team report 2026-11-30
+anthony_leaning,6,side,22.25,0,1,,entered from team report 2026-11-30
+anthony_leaning,7,side,26.34,0,1,,entered from team report 2026-11-30
+anthony_leaning,8,side,30.17,0,1,,entered from team report 2026-11-30
+anthony_leaning,9,side,34.13,0,1,,entered from team report 2026-11-30
+anthony_leaning,10,side,38.76,0,1,,entered from team report 2026-11-30
+anthony_shallow,1,side,1.71,1,0,,"entered from team report 2026-11-30; somewhat forward lean, not excessive"
+anthony_shallow,2,side,4.49,1,0,,entered from team report 2026-11-30
+anthony_shallow,3,side,7.92,1,0,,entered from team report 2026-11-30
+anthony_shallow,4,side,11.3,1,0,,entered from team report 2026-11-30
+anthony_shallow,5,side,14.86,1,0,,entered from team report 2026-11-30
+anthony_shallow,6,side,17.98,1,0,,entered from team report 2026-11-30
+anthony_shallow,7,side,21.33,1,0,,entered from team report 2026-11-30
+anthony_shallow,8,side,24.25,1,0,,entered from team report 2026-11-30
+anthony_shallow,9,side,27.84,1,0,,entered from team report 2026-11-30
+anthony_shallow,10,side,31.23,1,0,,entered from team report 2026-11-30
+arshiya_01_lean,1,side,15.57,0,1,,entered from team report 2026-11-30
+arshiya_01_lean,2,side,18.02,0,1,,entered from team report 2026-11-30
+arshiya_01_lean,3,side,21.73,0,1,,entered from team report 2026-11-30
+arshiya_01_lean,4,side,25.72,0,1,,entered from team report 2026-11-30
+arshiya_01_lean,5,side,30.04,0,1,,entered from team report 2026-11-30
+arshiya_02_valgus,1,front,3.9,0,,1,entered from team report 2026-11-30
+arshiya_02_valgus,2,front,7.46,0,,1,entered from team report 2026-11-30
+arshiya_02_valgus,3,front,11.01,0,,1,entered from team report 2026-11-30
+arshiya_02_valgus,4,front,13.71,0,,1,entered from team report 2026-11-30
+arshiya_02_valgus,5,front,17.01,0,,1,entered from team report 2026-11-30
+arshiya_03_depth,1,side,18.58,1,0,,entered from team report 2026-11-30
+arshiya_03_depth,2,side,21.95,1,0,,entered from team report 2026-11-30
+arshiya_03_depth,3,side,24.39,1,0,,entered from team report 2026-11-30
+arshiya_03_depth,4,side,27.12,1,0,,entered from team report 2026-11-30
+arshiya_03_depth,5,side,27.72,NA,NA,,"false detection, not a squat"
+arshiya_03_depth,6,side,29.3,1,0,,entered from team report 2026-11-30
+arshiya_04_leaning,1,side,6.97,,,,
+arshiya_04_leaning,2,side,10.94,,,,
+arshiya_04_leaning,3,side,14.41,,,,
+arshiya_04_leaning,4,side,17.55,,,,
+arshiya_04_leaning,5,side,20.55,,,,
+arshiya_04_leaning,6,side,23.75,,,,
+arshiya_04_leaning,7,side,28.93,,,,
+arshiya_04_leaning,8,side,32.16,,,,
+clara_01_leaning,1,side,5.11,,,,
+clara_01_leaning,2,side,11.24,,,,
+clara_01_leaning,3,side,16.95,,,,
+clara_01_leaning,4,side,21.72,,,,
+clara_01_leaning,5,side,27.16,,,,
+clara_01_leaning,6,side,31.8,,,,
