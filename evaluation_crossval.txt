@@ -1,18 +1,18 @@
-Clips without labels are not scored: arshiya_04_leaning, clara_01_leaning, stranger_02, stranger_03, stranger_04, stranger_05
+Clips without labels are not scored: stranger_02, stranger_03, stranger_04, stranger_05
 
 == Leave one clip out (AI-generated clips excluded) ==
-  depth_err  baseline : P=1.00 R=0.82 F1=0.90  (22 errors in 121 reps)
-  depth_err  all clips: P=0.76 R=0.85 F1=0.81  (34 errors in 194 reps)
+  depth_err  baseline : P=1.00 R=0.82 F1=0.90  (22 errors in 135 reps)
+  depth_err  all clips: P=0.76 R=0.85 F1=0.81  (34 errors in 208 reps)
   valgus_err baseline : P=1.00 R=1.00 F1=1.00  (13 errors in 58 reps)
   valgus_err all clips: P=0.90 R=0.73 F1=0.81  (26 errors in 92 reps)
-  lean_err   baseline : P=1.00 R=0.50 F1=0.67  (10 errors in 66 reps)
-  lean_err   all clips: P=1.00 R=0.67 F1=0.80  (15 errors in 105 reps)
+  lean_err   baseline : P=1.00 R=0.79 F1=0.88  (24 errors in 80 reps)
+  lean_err   all clips: P=1.00 R=0.83 F1=0.91  (29 errors in 119 reps)
 
 == Leave one person out (AI-generated clips excluded) ==
   depth_err_front: person anthony cannot be scored (training data has one class)
-  depth_err  baseline : P=1.00 R=0.83 F1=0.91  (12 errors in 96 reps)
-  depth_err  all clips: P=1.00 R=0.88 F1=0.94  (17 errors in 147 reps)
+  depth_err  baseline : P=1.00 R=0.83 F1=0.91  (12 errors in 110 reps)
+  depth_err  all clips: P=1.00 R=0.88 F1=0.94  (17 errors in 161 reps)
   valgus_err baseline : P=1.00 R=1.00 F1=1.00  (13 errors in 58 reps)
   valgus_err all clips: P=1.00 R=0.73 F1=0.84  (26 errors in 92 reps)
-  lean_err   baseline : P=0.31 R=0.50 F1=0.38  (10 errors in 66 reps)
-  lean_err   all clips: P=0.48 R=0.67 F1=0.56  (15 errors in 105 reps)
+  lean_err   baseline : P=0.63 R=0.79 F1=0.70  (24 errors in 80 reps)
+  lean_err   all clips: P=0.69 R=0.83 F1=0.75  (29 errors in 119 reps)

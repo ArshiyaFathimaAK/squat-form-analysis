@@ -219,17 +219,17 @@ arshiya_03_depth,3,side,24.39,1,0,,entered from team report 2026-11-30
 arshiya_03_depth,4,side,27.12,1,0,,entered from team report 2026-11-30
 arshiya_03_depth,5,side,27.72,NA,NA,,"false detection, not a squat"
 arshiya_03_depth,6,side,29.3,1,0,,entered from team report 2026-11-30
-arshiya_04_leaning,1,side,6.97,,,,
-arshiya_04_leaning,2,side,10.94,,,,
-arshiya_04_leaning,3,side,14.41,,,,
-arshiya_04_leaning,4,side,17.55,,,,
-arshiya_04_leaning,5,side,20.55,,,,
-arshiya_04_leaning,6,side,23.75,,,,
-arshiya_04_leaning,7,side,28.93,,,,
-arshiya_04_leaning,8,side,32.16,,,,
-clara_01_leaning,1,side,5.11,,,,
-clara_01_leaning,2,side,11.24,,,,
-clara_01_leaning,3,side,16.95,,,,
-clara_01_leaning,4,side,21.72,,,,
-clara_01_leaning,5,side,27.16,,,,
-clara_01_leaning,6,side,31.8,,,,
+arshiya_04_leaning,1,side,6.97,0,1,,"entered from team report 2026-11-30, after interim scores were shown"
+arshiya_04_leaning,2,side,10.94,0,1,,"entered from team report 2026-11-30, after interim scores were shown"
+arshiya_04_leaning,3,side,14.41,0,1,,"entered from team report 2026-11-30, after interim scores were shown"
+arshiya_04_leaning,4,side,17.55,0,1,,"entered from team report 2026-11-30, after interim scores were shown"
+arshiya_04_leaning,5,side,20.55,0,1,,"entered from team report 2026-11-30, after interim scores were shown"
+arshiya_04_leaning,6,side,23.75,0,1,,"entered from team report 2026-11-30, after interim scores were shown"
+arshiya_04_leaning,7,side,28.93,0,1,,"entered from team report 2026-11-30, after interim scores were shown"
+arshiya_04_leaning,8,side,32.16,0,1,,"entered from team report 2026-11-30, after interim scores were shown"
+clara_01_leaning,1,side,5.11,0,1,,"entered from team report 2026-11-30, after interim scores were shown"
+clara_01_leaning,2,side,11.24,0,1,,"entered from team report 2026-11-30, after interim scores were shown"
+clara_01_leaning,3,side,16.95,0,1,,"entered from team report 2026-11-30, after interim scores were shown"
+clara_01_leaning,4,side,21.72,0,1,,"entered from team report 2026-11-30, after interim scores were shown"
+clara_01_leaning,5,side,27.16,0,1,,"entered from team report 2026-11-30, after interim scores were shown"
+clara_01_leaning,6,side,31.8,0,1,,"entered from team report 2026-11-30, after interim scores were shown"
