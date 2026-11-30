@@ -164,7 +164,7 @@ The team reported depth errors on all `anthony_caving` repetitions after the sco
 
 **Robustness.** The current test clips isolate lighting, speed, and person in a few matched comparisons. Camera angle is not isolated because every 45-degree clip is dim.
 
-**Real time.** See `benchmark_results.json` for the latest recorded-video run, which includes high-resolution decoding and depends on laptop power mode. Run a webcam session while plugged in to demonstrate live FPS and latency.
+**Real time.** A 40-second live webcam session on 2026-11-30 (side view, 1,014 frames) ran at 25.3 FPS with a mean processing latency of 25.9 ms per frame (95th percentile 30.2 ms). Latency excludes camera and display delay. The session recorded 6 repetitions; the last, 1 second after the fifth at 122 degrees, may be a false count and the true count was not recorded. `benchmark_results.json` holds the recorded-video benchmark.
 
 Torso lean is not a rounded-back measurement: MediaPipe Pose has no spine landmarks.
 
